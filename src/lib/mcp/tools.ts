@@ -60,6 +60,7 @@ const R = {
   tfidf: () => import("@/app/api/proyectos/[id]/tfidf/route"),
   titleMeta: () => import("@/app/api/proyectos/[id]/titulos-meta/route"),
   content: () => import("@/app/api/proyectos/[id]/contenido/route"),
+  analyzerCompare: () => import("@/app/api/proyectos/[id]/analizador/competidores/route"),
   analyzer: () => import("@/app/api/proyectos/[id]/analizador/route"),
   speed: () => import("@/app/api/proyectos/[id]/velocidad/route"),
   aiOverview: () => import("@/app/api/proyectos/[id]/ia/overview/comprobar/route"),
@@ -464,6 +465,14 @@ export const TOOLS: McpTool[] = [
     properties: { url: str("URL completa"), keyword: str("Keyword objetivo (opcional)") },
     required: ["url"],
     run: async (a, pid) => callRoute(R.analyzer, "POST", { params: { id: pid }, body: pick(a, ["url", "keyword"]) }),
+  }),
+  tool("get_tech_comparison", "Comparativa técnica de la web del proyecto frente a sus competidores (gratis): nota de la página de inicio de cada dominio (Analizador + revisión profunda) y el último análisis resumido con todos sus checks. Los competidores se analizan solos al añadirlos; con analyze_competitor_page se refresca uno.", {
+    run: async (_a, pid) => callRoute(R.analyzerCompare, "GET", { params: { id: pid } }),
+  }),
+  tool("analyze_competitor_page", "(Re)analiza la página de inicio de tu web o de un competidor para la comparativa técnica (gratis, sin LLM). target = «self» o el ID del competidor (lo da list_competitors).", {
+    properties: { target: str("«self» o el ID del competidor") },
+    required: ["target"],
+    run: async (a, pid) => callRoute(R.analyzerCompare, "POST", { params: { id: pid }, body: { target: need(a, "target") } }),
   }),
   tool("run_pagespeed", "Mide una URL con PageSpeed Insights de Google (gratis; necesita PAGESPEED_API_KEY configurada).", {
     properties: { url: str("URL completa"), strategy: { type: "string", enum: ["mobile", "desktop"] } },

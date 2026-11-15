@@ -330,3 +330,8 @@ Columnas añadidas para no descartar nada de lo ya pagado (todas opcionales; fil
   redirect URIs), código de autorización de un solo uso (5 min, hash) y permiso concedido por un usuario a una
   aplicación (access token de 1 h + refresh que rota, solo hashes, `revokedAt`). Migración
   `20261108180000_oauth_mcp`. Ver [`08-mcp.md`](./08-mcp.md).
+
+
+## `UrlAnalysis.competitorId` (Analizador de URL → Competidores)
+
+FK opcional a `Competitor` (borrado en cascada). Null = análisis normal del proyecto (historial del Analizador); con valor = análisis automático de la página de ese competidor, que alimenta la comparativa técnica y el Informe.

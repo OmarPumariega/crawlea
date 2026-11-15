@@ -315,9 +315,15 @@ model UrlAnalysis {
   score     Int
   result    Json
   createdAt DateTime @default(now())
+  // Si es el análisis de la página de un competidor (se hace solo al añadirlo o
+  // analizarlo). Null = análisis normal del propio proyecto, el que sale en el
+  // historial del Analizador. Al borrar el competidor se borran los suyos.
+  competitorId String?
+  competitor   Competitor? @relation(fields: [competitorId], references: [id], onDelete: Cascade)
 
   @@index([projectId, createdAt])
   @@index([projectId, url, createdAt])
+  @@index([projectId, competitorId, createdAt])
 }
 
 // AI Overview de Google por keyword: una fila por comprobación de una keyword
@@ -851,6 +857,7 @@ model Competitor {
   contentGapAt DateTime?
   contentGapVersion Int @default(1) // 1 = formato antiguo; 2 = con todos los campos de Labs
   createdAt    DateTime  @default(now())
+  urlAnalyses  UrlAnalysis[] // análisis técnico de su página (Analizador de URL → Competidores)
 
   @@unique([projectId, domain])
   @@index([projectId])

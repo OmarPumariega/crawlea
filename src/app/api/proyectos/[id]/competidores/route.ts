@@ -1,8 +1,9 @@
-import { requireSession, projectForSession, moduleGate } from "@/lib/auth-guards";
+import { requireSession, projectForSession, moduleGate, canUseModule } from "@/lib/auth-guards";
 import { prisma } from "@/lib/db/prisma";
 import { Prisma } from "@prisma/client";
 import { NextRequest, NextResponse } from "next/server";
 import { normalizeDomain } from "@/lib/competitors/dataforseo";
+import { analyzeCompetitorPageInBackground } from "@/lib/url-analyzer/run";
 
 // GET: visibilidad del propio dominio + lista de competidores con su último
 // snapshot (ver es gratis; solo se paga al "analizar"). Un snapshot por dominio
@@ -47,7 +48,8 @@ export async function GET(
   return NextResponse.json({ projectDomain, projectSnapshot, competitors: competitorsWithSnapshot });
 }
 
-// POST: añadir un competidor (solo el dominio; se analiza después bajo demanda).
+// POST: añadir un competidor (solo el dominio; la visibilidad se analiza después bajo demanda,
+// pero el análisis técnico de su página se lanza solo, gratis y en segundo plano).
 export async function POST(
   req: NextRequest,
   { params }: { params: Promise<{ id: string }> }
@@ -75,6 +77,10 @@ export async function POST(
 
   try {
     const competitor = await prisma.competitor.create({ data: { projectId: id, domain } });
+    // Además del análisis de visibilidad/backlinks (que se pide aparte, con su
+    // coste), se analiza su página como un análisis de URL (gratis) para poder
+    // compararla con la tuya en Analizador de URL → Competidores.
+    if (await canUseModule(session, "analizador")) analyzeCompetitorPageInBackground(id, competitor.id, domain);
     return NextResponse.json(competitor, { status: 201 });
   } catch (error) {
     if (error instanceof Prisma.PrismaClientKnownRequestError && error.code === "P2002") {

@@ -1,6 +1,7 @@
 "use client";
 
 import { useCallback, useEffect, useMemo, useState } from "react";
+import { useSearchParams } from "next/navigation";
 import { AlertTriangle, ArrowRight, CheckCircle2, ExternalLink, Info, Loader2, Trash2, XCircle } from "lucide-react";
 import PageHeader from "@/components/app/PageHeader";
 import HistoryDropdown from "@/components/app/HistoryDropdown";
@@ -65,6 +66,21 @@ export default function AnalizadorView({ projectId }: { projectId: string }) {
   useEffect(() => {
     void loadHistory();
   }, [loadHistory]);
+
+  // Deep-link desde Competidores: ?analisis=<id> abre ese análisis guardado.
+  const deepAnalysisId = useSearchParams().get("analisis");
+  useEffect(() => {
+    if (!deepAnalysisId) return;
+    fetch(`/api/proyectos/${projectId}/analizador/${deepAnalysisId}`)
+      .then((r) => (r.ok ? r.json() : null))
+      .then((body) => {
+        if (body) {
+          setShown({ id: body.id, createdAt: body.createdAt, result: body.result });
+          setUrl(body.result?.finalUrl ?? "");
+        }
+      })
+      .catch(() => {});
+  }, [projectId, deepAnalysisId]);
 
   async function analyze(targetUrl: string, kw: string) {
     setBusy(true);

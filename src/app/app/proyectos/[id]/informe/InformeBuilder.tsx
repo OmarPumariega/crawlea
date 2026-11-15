@@ -106,6 +106,13 @@ export type ReportData = {
   costs: { monthCost: number };
   velocidad: { url: string; performance: number | null; lcpMs: number | null; cls: number | null; inpMs: number | null; fieldCategory: string | null; fetchedAt: Date }[];
   links: { pages: { url: string; pagerank: number; incoming: number; outgoing: number }[]; orphans: string[]; topHubs: string[]; auditDate: Date | null } | null;
+  // Comparativa técnica de la home frente a los competidores (Analizador de URL → Competidores); null si no hay análisis de la propia web y de algún competidor.
+  techComparison: {
+    ownPosition: number | null;
+    total: number;
+    rows: { name: string; self: boolean; overall: number; score: number; deepScore: number | null; fails: number | null }[];
+    behind: { title: string; okCount: number; of: number }[];
+  } | null;
   competitors: {
     own: { organicTraffic: number | null; organicKeywords: number | null; positionBuckets: PositionBuckets | null; avgPosition: number | null; topKeywords: TopKeyword[] | null; trafficValue: number | null; movement: Movement | null; fetchedAt: Date | null } | null;
     items: {
@@ -725,6 +732,36 @@ export default function InformeBuilder({ projectId, data, initialConfig, initial
   const renderCompetitors = () => (
     <section className="space-y-4">
       <SectionTitle icon={<Target className="h-4 w-4" />}>Competidores <span className="text-ink-faint font-normal text-sm">(Visibilidad, último análisis)</span></SectionTitle>
+
+      {data.techComparison && (
+        <div className="space-y-2 break-inside-avoid">
+          <p className="text-sm font-medium text-ink-soft">
+            Comparativa técnica de la página de inicio{data.techComparison.ownPosition ? ` · tu web es la nº ${data.techComparison.ownPosition} de ${data.techComparison.total}` : ""}
+          </p>
+          <table className="w-full text-sm">
+            <thead><tr className="text-left text-ink-faint border-b border-line">
+              <th className="py-2 pr-4 font-medium">Web</th><th className="py-2 pr-4 font-medium text-right">Nota global</th>
+              <th className="py-2 pr-4 font-medium text-right">Analizador</th><th className="py-2 pr-4 font-medium text-right">Revisión profunda</th><th className="py-2 pr-4 font-medium text-right">Fallos</th>
+            </tr></thead>
+            <tbody>
+              {data.techComparison.rows.map((r) => (
+                <tr key={r.name} className="border-b border-line last:border-0">
+                  <td className="py-2 pr-4 text-ink">{r.name}{r.self && <span className="ml-1.5 text-xs font-semibold text-brand">tú</span>}</td>
+                  <td className="py-2 pr-4 text-right tabular-nums text-ink">{Math.round(r.overall)}</td>
+                  <td className="py-2 pr-4 text-right tabular-nums text-ink-soft">{r.score}</td>
+                  <td className="py-2 pr-4 text-right tabular-nums text-ink-soft">{r.deepScore != null ? Math.round(r.deepScore) : "—"}</td>
+                  <td className="py-2 pr-4 text-right tabular-nums text-ink-soft">{r.fails ?? "—"}</td>
+                </tr>
+              ))}
+            </tbody>
+          </table>
+          {data.techComparison.behind.length > 0 && (
+            <p className="text-xs text-ink-soft">
+              Lo que más hacen mejor los competidores: {data.techComparison.behind.map((b) => `${b.title} (${b.okCount} de ${b.of})`).join(" · ")}.
+            </p>
+          )}
+        </div>
+      )}
 
       {data.competitors.own && (
         <div className="space-y-2 break-inside-avoid">

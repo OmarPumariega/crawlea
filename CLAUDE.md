@@ -331,7 +331,17 @@ sitio; ver el apartado "Copilot" más abajo.
   por `src/lib/net/safe-fetch.ts` (protección SSRF: solo http/https y puertos web, rechaza
   hosts privados/loopback/metadatos de nube, revalida cada redirección, tope de tamaño y de
   tiempo) y se limita a 30 análisis por usuario cada 10 min. `scrapePage` (Título y Meta,
-  Contenido) usa ahora la misma descarga segura.
+  Contenido) usa ahora la misma descarga segura. **Pestaña Competidores** (`/analizador/competidores`,
+  `ComparativaView.tsx`): la página de inicio de tu web y la de cada competidor, analizadas con el mismo
+  motor (`src/lib/url-analyzer/run.ts#analyzeAndSave`, compartido con el análisis a mano). Al **añadir** un
+  competidor y al pulsar **Analizar** en él (si no hay análisis de hace <7 días) su página se analiza sola,
+  en segundo plano y gratis (`UrlAnalysis.competitorId`, borrado en cascada con el competidor; esos
+  análisis no salen en el historial del Analizador). La comparativa (`compare.ts`, pura) da ranking por
+  nota global (media de la del Analizador y la de la revisión profunda), tu posición, categorías donde el
+  mejor competidor te saca ≥10 puntos, y los checks que tú no cumples y cumple la mitad o más de la
+  competencia (y al revés) — todo sobre notas y checks medidos. Botón «Analizar pendientes/Actualizar
+  todos» (secuencial) y «Ver análisis» (`/analizador?analisis=<id>`). Sección en el Informe
+  (Competidores → «Comparativa técnica») y MCP `get_tech_comparison`/`analyze_competitor_page`.
 - **Título y Meta** (Módulo 3): URL → scraping real → 3 variantes de título/meta
   descripción vía OpenRouter, siguiendo [`docs/seo-rules.md`](./docs/seo-rules.md).
   Keyword objetivo manual opcional (puede venir del Módulo 1 cuando exista estudio).

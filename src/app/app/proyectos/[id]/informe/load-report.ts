@@ -13,6 +13,8 @@ import type { DomainMovement as Movement } from "@/lib/competitors/types";
 import { buildStructureTree, type StructureTreeNode } from "@/lib/keywords/structure-tree";
 import { normalizeKeyword } from "@/lib/keywords/normalize";
 import { CATEGORY_META, CATEGORY_ORDER, type DeepResult } from "@/lib/audit/deep/types";
+import { compare as compareTech, overallOf } from "@/lib/url-analyzer/compare";
+import { loadComparisonRows } from "@/lib/url-analyzer/compare-server";
 import type { StructurePage } from "@/lib/keywords/structure";
 
 function capitalizeFirst(s: string): string {
@@ -609,6 +611,21 @@ export async function loadInforme(
     costs: { monthCost },
     links: linksData,
     competitors: { own: ownVisibility, items: competitorSnapshots },
+    techComparison: await (async () => {
+      const rows = await loadComparisonRows(id, project.domain);
+      const analysed = rows.filter((r) => r.analysis);
+      if (!analysed.some((r) => r.kind === "competitor") || !analysed.some((r) => r.kind === "self")) return null;
+      const c = compareTech(rows);
+      return {
+        ownPosition: c.ownPosition,
+        total: c.total,
+        rows: c.ranking.map((r) => {
+          const a = rows.find((x) => x.key === r.key)!.analysis!;
+          return { name: r.name, self: r.self, overall: r.overall, score: a.score, deepScore: a.deepScore, fails: a.deepCounts?.fail ?? null };
+        }),
+        behind: c.behind.slice(0, 6).map((b) => ({ title: b.title, okCount: b.okCount, of: b.of })),
+      };
+    })(),
     backlinks: backlinksData,
     tfidf: tfidfData,
     ia: iaData,
