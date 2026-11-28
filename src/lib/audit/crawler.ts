@@ -1,6 +1,8 @@
 import * as cheerio from "cheerio";
 import { loadRobotsRules, CRAWLER_USER_AGENT } from "@/lib/audit/robots";
 import { normalizeUrl } from "@/lib/seo/normalize-url";
+import { contentHash, minhashSignature, normalizeText } from "@/lib/audit/similarity";
+import { extractLocalSignals, visiblePhones, type LocalSignals } from "@/lib/audit/local-checks";
 
 // Techo de seguridad para "rastrear el sitio entero" (tipo Screaming Frog),
 // no un límite pensado para recortar de partida — un sitio normal
@@ -66,6 +68,21 @@ export type CrawledPage = {
   structuredDataTypes: string[];
   // Presencia de Open Graph (afecta la apariencia al compartir en redes).
   hasOpenGraph: boolean;
+  // Contenido duplicado: hash y firma MinHash del texto PRINCIPAL (sin
+  // nav/header/footer/aside, para que la plantilla no haga parecer iguales a
+  // todas las páginas). Solo viven en memoria durante el rastreo; en BD se
+  // guarda el resultado de la comparación, no la firma. Null si no hay HTML o
+  // el texto es demasiado corto para compararlo.
+  mainWordCount: number;
+  contentHash: string | null;
+  contentSignature: number[] | null;
+  // Señales de SEO local (solo si el rastreo se pidió con extractLocal).
+  localSignals: LocalSignals | null;
+};
+
+export type CrawlOptions = {
+  /** Extraer señales de SEO local (teléfono, mapa, WhatsApp, schema). Solo proyectos de negocio local. */
+  extractLocal?: boolean;
 };
 
 export type CrawlResult = {
@@ -107,7 +124,7 @@ type PageAnalysis = {
   internalLinks: string[];
 };
 
-async function fetchAndAnalyzePage(url: string, origin: string): Promise<PageAnalysis> {
+async function fetchAndAnalyzePage(url: string, origin: string, options: CrawlOptions): Promise<PageAnalysis> {
   const isHttps = new URL(url).protocol === "https:";
   const base: CrawledPage = {
     url,
@@ -135,6 +152,10 @@ async function fetchAndAnalyzePage(url: string, origin: string): Promise<PageAna
     hasStructuredData: false,
     structuredDataTypes: [],
     hasOpenGraph: false,
+    mainWordCount: 0,
+    contentHash: null,
+    contentSignature: null,
+    localSignals: null,
   };
 
   let res: Response;
@@ -203,10 +224,27 @@ async function fetchAndAnalyzePage(url: string, origin: string): Promise<PageAna
   base.hasStructuredData = $('script[type="application/ld+json"]').length > 0;
   base.structuredDataTypes = [...structuredDataTypes];
 
+  // SEO local: tel:, mapa, WhatsApp y JSON-LD se leen ANTES de quitar los
+  // <script> (el JSON-LD vive ahí); los teléfonos visibles se añaden después,
+  // con el texto ya limpio, para no contar los del propio JSON-LD.
+  if (options.extractLocal) base.localSignals = extractLocalSignals($, "");
+
   // Thin content: cuenta palabras del cuerpo visible (script/style fuera).
   $("script, style, noscript").remove();
   const bodyText = $("body").text().replace(/\s+/g, " ").trim();
   base.wordCount = bodyText ? bodyText.split(" ").filter(Boolean).length : 0;
+  if (base.localSignals) base.localSignals.phones = visiblePhones(bodyText);
+
+  // Texto principal para duplicados: <main>/<article> si existen, si no el
+  // cuerpo, siempre sin navegación, cabecera, pie ni laterales. Se trabaja
+  // sobre un clon para no alterar el DOM que usan los enlaces de abajo.
+  const mainEl = $("main, article, [role='main']").first();
+  const mainClone = (mainEl.length ? mainEl : $("body")).clone();
+  mainClone.find("nav, header, footer, aside, [role='navigation'], [role='banner'], [role='contentinfo']").remove();
+  const mainNormalized = normalizeText(mainClone.text());
+  base.mainWordCount = mainNormalized ? mainNormalized.split(" ").length : 0;
+  base.contentSignature = minhashSignature(mainNormalized);
+  base.contentHash = base.contentSignature ? contentHash(mainNormalized) : null;
 
   $("img").each((_, el) => {
     base.imagesTotal += 1;
@@ -266,7 +304,7 @@ async function checkLinkStatus(url: string): Promise<number | null> {
   }
 }
 
-export async function crawlSite(startUrl: string): Promise<CrawlResult> {
+export async function crawlSite(startUrl: string, options: CrawlOptions = {}): Promise<CrawlResult> {
   const start = normalizeUrl(startUrl);
   if (!start) return { pages: [], robotsBlocked: false, sitemapFound: false, robotsContent: null, sitemapUrlCount: null, sitemapUrls: [], sitemapFullUrls: [], linkGraph: [], truncated: false };
 
@@ -325,7 +363,7 @@ export async function crawlSite(startUrl: string): Promise<CrawlResult> {
     if (batch.length === 0) continue;
 
     const results = await Promise.all(
-      batch.map((item) => fetchAndAnalyzePage(item.url, origin))
+      batch.map((item) => fetchAndAnalyzePage(item.url, origin, options))
     );
 
     for (let i = 0; i < results.length; i++) {

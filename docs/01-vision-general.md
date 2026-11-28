@@ -38,6 +38,7 @@ herramienta que se usa a diario — ahora por múltiples cuentas.
 - ✅ Módulo 7 — Generador de Contenido (Blog/Página/Producto/Novedad GBP vía OpenRouter,
   reutiliza el tono de marca del proyecto) + "Optimizar URL existente"
 - ✅ Auditoría profunda (pestaña Checks): ~85 comprobaciones medidas sobre la home con cómo arreglarlas y documentación oficial, expuestas por MCP (`get_audit_checks`); el Analizador de URL la ejecuta también sobre cualquier URL (`analyze_url` → `deep`). Falta la capa de IA.
+- ✅ Auditoría: contenido duplicado/casi duplicado entre páginas (≥85 %, MinHash) y pestaña **SEO local** (proyectos de negocio local: teléfono visible/clicable/coherente con la ficha, mapa, WhatsApp, página de contacto enlazada, schema de negocio con teléfono/nombre/código postal coherentes). Pendiente de esta línea: comprobar ciudad en title/H1/URL (necesita un campo de zonas en la Ficha).
 - ✅ Módulo 8 — Auditoría Técnica: crawler propio que rastrea el sitio ENTERO (techo
   de seguridad 5000 páginas/profundidad 20, siembra desde sitemap.xml, URLs
   normalizadas, identidad por URL final tras redirect) + PageSpeed Insights (solo

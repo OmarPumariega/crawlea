@@ -13,7 +13,7 @@ export type IssueMeta = {
   fix: string | null;
   // Frase mostrada en "Reglas aprobadas" cuando 0 páginas tienen esta incidencia.
   passText: string;
-  tab: "tecnica" | "onpage";
+  tab: "tecnica" | "onpage" | "local";
 };
 
 export const ISSUE_META: Record<string, IssueMeta> = {
@@ -151,6 +151,107 @@ export const ISSUE_META: Record<string, IssueMeta> = {
     passText: "Ninguna página tiene más de un H1.",
     tab: "onpage",
   },
+  duplicate_content: {
+    label: "Contenido duplicado",
+    description:
+      "El texto principal de la página (sin menú, cabecera ni pie) es idéntico al de otra página indexable del sitio.",
+    fix: "Deja una sola versión: unifica las páginas con una redirección 301, marca la principal con canonical en las demás o reescribe el contenido para que cada página aporte algo propio.",
+    passText: "No hay páginas con el contenido idéntico a otra.",
+    tab: "onpage",
+  },
+  near_duplicate_content: {
+    label: "Contenido casi duplicado (≥85 %)",
+    description:
+      "El texto principal se parece al de otra página indexable en un 85 % o más (similitud estimada sobre secuencias de 3 palabras). Compite con ella por las mismas búsquedas.",
+    fix: "Diferencia las páginas (otro enfoque, datos propios, ejemplos distintos) o unifícalas con una redirección 301 / canonical si responden a la misma búsqueda.",
+    passText: "No hay páginas con contenido casi duplicado.",
+    tab: "onpage",
+  },
+  local_phone_missing: {
+    label: "Sin teléfono visible",
+    description: "La página no muestra ningún teléfono (ni enlace tel: ni número en el texto).",
+    fix: "Muestra el teléfono del negocio en la cabecera o el pie de todas las páginas, como enlace tel: para que se pueda pulsar desde el móvil.",
+    passText: "Todas las páginas indexables muestran un teléfono.",
+    tab: "local",
+  },
+  local_phone_not_clickable: {
+    label: "Teléfono sin enlace tel:",
+    description: "La página muestra un teléfono pero no como enlace tel:, así que no se puede llamar con un toque desde el móvil.",
+    fix: "Envuelve el teléfono en <a href=\"tel:+34XXXXXXXXX\">.",
+    passText: "Los teléfonos visibles son enlaces tel:.",
+    tab: "local",
+  },
+  local_phone_mismatch: {
+    label: "Teléfono distinto al de la ficha",
+    description: "Los teléfonos de la página no incluyen el teléfono del proyecto (el de la ficha de Datos).",
+    fix: "Usa el mismo teléfono en la web, en el schema y en la ficha de Google (NAP coherente). Si el de la ficha de Datos está desactualizado, corrígelo allí.",
+    passText: "Los teléfonos de las páginas coinciden con el del proyecto.",
+    tab: "local",
+  },
+  local_phone_rare: {
+    label: "Teléfono inusual (aparece en pocas páginas)",
+    description: "La página muestra un teléfono que solo aparece en una o dos páginas del sitio y no es el del proyecto.",
+    fix: "Revisa si es un número de otro negocio, de un proveedor o un resto antiguo. Si es del negocio, unifícalo con el teléfono principal.",
+    passText: "No hay teléfonos inusuales repartidos por el sitio.",
+    tab: "local",
+  },
+  local_no_contact_page: {
+    label: "Sin página de contacto",
+    description: "No se encontró ninguna página de contacto o ubicación entre las páginas rastreadas.",
+    fix: "Crea una página de contacto con dirección, teléfono, horario y mapa, y enlázala desde todo el sitio.",
+    passText: "El sitio tiene página de contacto.",
+    tab: "local",
+  },
+  local_no_contact_link: {
+    label: "Sin enlace a la página de contacto",
+    description: "La página no enlaza a la página de contacto del sitio.",
+    fix: "Incluye el enlace a Contacto en el menú o el pie para que aparezca en todas las páginas.",
+    passText: "Todas las páginas indexables enlazan a la página de contacto.",
+    tab: "local",
+  },
+  local_no_map: {
+    label: "Sin mapa de Google",
+    description: "Ninguna página rastreada incrusta un mapa de Google ni enlaza a Google Maps.",
+    fix: "Incrusta el mapa de la ficha de Google Maps en la página de contacto (y enlaza «Cómo llegar»).",
+    passText: "El sitio muestra un mapa o enlaza a Google Maps.",
+    tab: "local",
+  },
+  local_no_whatsapp: {
+    label: "Sin enlace de WhatsApp",
+    description: "Ninguna página rastreada enlaza a WhatsApp.",
+    fix: null,
+    passText: "El sitio ofrece contacto por WhatsApp.",
+    tab: "local",
+  },
+  local_no_schema: {
+    label: "Sin datos estructurados de negocio local",
+    description:
+      "Ninguna página tiene un JSON-LD de negocio local (LocalBusiness o un tipo propio con dirección y teléfono).",
+    fix: "Añade en la home un JSON-LD con el tipo más específico de tu negocio (LocalBusiness o un subtipo), con nombre, dirección, teléfono, horario y coordenadas.",
+    passText: "El sitio incluye datos estructurados de negocio local.",
+    tab: "local",
+  },
+  local_schema_phone_mismatch: {
+    label: "Schema: teléfono distinto al de la ficha",
+    description: "El teléfono del JSON-LD de negocio no coincide con el del proyecto.",
+    fix: "Actualiza el campo telephone del schema para que coincida con el teléfono del negocio.",
+    passText: "El teléfono del schema coincide con el del proyecto.",
+    tab: "local",
+  },
+  local_schema_name_mismatch: {
+    label: "Schema: nombre distinto al de la ficha",
+    description: "El nombre del JSON-LD de negocio no coincide con el nombre del negocio del proyecto.",
+    fix: "Usa en el schema el mismo nombre que en la ficha de Google y en la web.",
+    passText: "El nombre del schema coincide con el del proyecto.",
+    tab: "local",
+  },
+  local_schema_address_mismatch: {
+    label: "Schema: código postal distinto al de la ficha",
+    description: "El código postal del JSON-LD de negocio no coincide con el de la dirección del proyecto.",
+    fix: "Corrige el postalCode del schema o la dirección del proyecto para que coincidan.",
+    passText: "El código postal del schema coincide con el del proyecto.",
+    tab: "local",
+  },
 };
 
 export const TECNICA_ISSUES = Object.entries(ISSUE_META)
@@ -159,4 +260,8 @@ export const TECNICA_ISSUES = Object.entries(ISSUE_META)
 
 export const ONPAGE_ISSUES = Object.entries(ISSUE_META)
   .filter(([, m]) => m.tab === "onpage")
+  .map(([k]) => k);
+
+export const LOCAL_ISSUES = Object.entries(ISSUE_META)
+  .filter(([, m]) => m.tab === "local")
   .map(([k]) => k);

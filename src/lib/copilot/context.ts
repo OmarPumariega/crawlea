@@ -1,4 +1,6 @@
 import type { DeepResult } from "@/lib/audit/deep/types";
+import { ISSUE_META } from "@/lib/audit/issue-meta";
+import { Prisma } from "@prisma/client";
 import { prisma } from "@/lib/db/prisma";
 import { usdToCredits } from "@/lib/credits";
 
@@ -19,7 +21,7 @@ export async function buildProjectContext(projectId: string): Promise<string> {
     prisma.auditRun.findFirst({
       where: { projectId, status: "completed" },
       orderBy: { completedAt: "desc" },
-      select: { overallScore: true, pagesCrawled: true, completedAt: true, deepChecks: true, deepScore: true },
+      select: { id: true, overallScore: true, pagesCrawled: true, completedAt: true, deepChecks: true, deepScore: true },
     }),
     prisma.rankKeyword.findMany({
       where: { projectId },
@@ -119,6 +121,33 @@ export async function buildProjectContext(projectId: string): Promise<string> {
       `Última auditoría: puntuación ${latestAudit.overallScore ?? "—"}/100, ` +
         `${latestAudit.pagesCrawled} páginas rastreadas (${fecha}).`
     );
+    // Contenido duplicado y SEO local de esa auditoría (medidos en el rastreo).
+    const [dupPages, localPages] = await Promise.all([
+      prisma.auditPage.findMany({
+        where: { auditRunId: latestAudit.id, nearDuplicateOf: { not: null } },
+        select: { url: true, nearDuplicateOf: true, nearDuplicateSimilarity: true },
+        take: 200,
+      }),
+      prisma.auditPage.findMany({
+        where: { auditRunId: latestAudit.id, localSignals: { not: Prisma.DbNull } },
+        select: { issues: true },
+      }),
+    ]);
+    if (dupPages.length > 0) {
+      lines.push(
+        `Contenido duplicado: ${dupPages.length} página(s) con texto idéntico o casi idéntico a otra. Ejemplos: ` +
+          dupPages.slice(0, 5).map((p) => `${p.url} ≈ ${p.nearDuplicateOf} (${p.nearDuplicateSimilarity} %)`).join(" | ")
+      );
+    }
+    if (localPages.length > 0) {
+      const counts = new Map<string, number>();
+      for (const p of localPages) for (const i of (p.issues as string[] | null) ?? []) if (i.startsWith("local_")) counts.set(i, (counts.get(i) ?? 0) + 1);
+      lines.push(
+        counts.size
+          ? "SEO local en las páginas rastreadas: " + [...counts].map(([i, n]) => `${ISSUE_META[i]?.label ?? i} (${n})`).join(", ")
+          : "SEO local en las páginas rastreadas: sin incidencias."
+      );
+    }
     const deep = latestAudit.deepChecks as unknown as DeepResult | null;
     if (deep) {
       const bad = deep.checks.filter((c) => c.status === "fail" || (c.status === "improve" && !c.advisory && c.weight >= 1));

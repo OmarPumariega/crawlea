@@ -512,6 +512,16 @@ model AuditPage {
   hasStructuredData   Boolean  @default(false)
   structuredDataTypes Json? // ["Organization", "FAQPage", ...]
   hasOpenGraph        Boolean  @default(false)
+  // Contenido duplicado (texto principal sin nav/header/footer). contentHash
+  // identifica el texto exacto; nearDuplicateOf/Similarity dicen con qué otra
+  // página de la misma auditoría se parece más y cuánto (100 = idéntica).
+  // Solo se rellenan para páginas con texto suficiente; la firma MinHash no se guarda.
+  contentHash             String?
+  nearDuplicateOf         String?
+  nearDuplicateSimilarity Int?
+  // Señales de SEO local medidas en la página (solo proyectos de negocio local):
+  // teléfonos (tel: y visibles), WhatsApp, mapa y datos del schema de negocio.
+  localSignals Json?
   createdAt          DateTime @default(now())
 
   @@unique([auditRunId, url])
