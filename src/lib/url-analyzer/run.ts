@@ -3,7 +3,7 @@
 // mano) y el análisis automático de la página de cada competidor, así que el
 // resultado es idéntico en los dos casos. Gratis: solo descarga y analiza.
 import { prisma } from "@/lib/db/prisma";
-import { safeFetchHtml } from "@/lib/net/safe-fetch";
+import { fetchPageWithHostFallback } from "@/lib/net/fetch-page";
 import { analyzeHtml, type AnalysisResult } from "@/lib/url-analyzer/analyze";
 import { normalizeUrl } from "@/lib/seo/normalize-url";
 import { runDeepAudit } from "@/lib/audit/deep";
@@ -24,7 +24,7 @@ export async function analyzeAndSave(opts: {
   previous: { score: number; createdAt: Date } | null;
 }> {
   // Los errores de descarga (SafeFetchError) los gestiona quien llama.
-  const page = await safeFetchHtml(opts.url);
+  const page = await fetchPageWithHostFallback(opts.url);
 
   let keyword = (opts.keyword ?? "").trim();
   let keywordAuto = false;

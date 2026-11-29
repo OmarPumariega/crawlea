@@ -339,7 +339,8 @@ sitio; ver el apartado "Copilot" más abajo.
   análisis no salen en el historial del Analizador). La comparativa (`compare.ts`, pura) da ranking por
   nota global (media de la del Analizador y la de la revisión profunda), tu posición, categorías donde el
   mejor competidor te saca ≥10 puntos, y los checks que tú no cumples y cumple la mitad o más de la
-  competencia (y al revés) — todo sobre notas y checks medidos. Botón «Analizar pendientes/Actualizar
+  competencia (y al revés) — todo sobre notas y checks medidos. Si la conexión con un dominio falla (p. ej. certificado roto solo en la versión sin www), se prueba
+  la otra variante con/sin www (`src/lib/net/fetch-page.ts`). Botón «Analizar pendientes/Actualizar
   todos» (secuencial) y «Ver análisis» (`/analizador?analisis=<id>`). Sección en el Informe
   (Competidores → «Comparativa técnica») y MCP `get_tech_comparison`/`analyze_competitor_page`.
 - **Título y Meta** (Módulo 3): URL → scraping real → 3 variantes de título/meta
