@@ -122,6 +122,16 @@ degradando por categoría igual que el diseño original: sin datos de PSI,
 páginas crawleadas con imágenes/enlaces/on-page problemáticos, esas categorías dan
 nota completa en vez de penalizar por ausencia de datos.
 
+**Contenido duplicado y SEO local on-page** (migración `20261128120000_auditoria_duplicados_y_seo_local`):
+`AuditPage.contentHash`, `nearDuplicateOf` y `nearDuplicateSimilarity` (0-100; 100 = idéntica)
+resumen la comparación del texto principal (sin nav/header/footer) entre las páginas
+indexables de la misma auditoría — `src/lib/audit/similarity.ts`: hash exacto y MinHash con
+LSH por bandas, umbral 85 % (la firma no se guarda). `AuditPage.localSignals` (Json) guarda
+las señales de SEO local medidas (teléfonos `tel:` y visibles, WhatsApp, mapa, datos del
+schema de negocio) y solo se rellena si `Project.isLocalBusiness` — `src/lib/audit/local-checks.ts`.
+Las incidencias nuevas (`duplicate_content`, `near_duplicate_content`, `local_*`) NO entran en
+`overallScore` para no romper la comparabilidad del histórico.
+
 ## `KeywordStudy` / `Keyword` (Módulo 1)
 
 Un "estudio" es una lista de keywords pegada por el usuario para un proyecto, con los

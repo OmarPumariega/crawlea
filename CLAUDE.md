@@ -445,6 +445,11 @@ sitio; ver el apartado "Copilot" más abajo.
   dentro de `UrlAnalysis.result`, sin migración) y lo muestra con `AuditDeepChecks`; las pruebas de red
   usan `safeGet` (protección SSRF en cada salto). Pendiente: capa de IA (originalidad,
   intención, E-E-A-T, ortografía) — no incluida por coste y fiabilidad.
+- **Duplicados y SEO local en la auditoría** (`src/lib/audit/similarity.ts`, `local-checks.ts`, gratis): el rastreo
+  compara el texto principal de las páginas indexables (contenido idéntico y casi idéntico ≥85 %, MinHash/LSH;
+  `AuditPage.nearDuplicateOf/Similarity`) y, solo en proyectos de negocio local, mide teléfono (visible, `tel:`,
+  coherente con la ficha y el schema), mapa, WhatsApp, enlace a Contacto y schema de negocio
+  (`AuditPage.localSignals`, pestaña «SEO local»). Estas incidencias no entran en `overallScore`; sí generan Tareas.
 - **Enlaces** (pestaña dentro de Auditoría, ruta `/auditoria/enlaces`): PageRank interno
   calculado sobre el grafo de enlaces de la última
   auditoría completada (`AuditRun.linkGraph`), sin coste de API — páginas huérfanas,

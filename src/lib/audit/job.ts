@@ -9,6 +9,8 @@ import { alertAuditRegression } from "@/lib/notifications/alerts";
 import { ISSUE_META } from "@/lib/audit/issue-meta";
 import { runDeepAudit } from "@/lib/audit/deep";
 import type { DeepResult } from "@/lib/audit/deep/types";
+import { findDuplicates, MIN_WORDS_FOR_SIMILARITY, type SimilarityMatch } from "@/lib/audit/similarity";
+import { buildLocalIssues, normalizePhone, postalCodeOf, type LocalContext } from "@/lib/audit/local-checks";
 
 // Con MAX_PAGES=5000 (crawler.ts) un sitio grande puede tardar legítimamente
 // 30-60+ min — 30 min mataría auditorías reales a mitad. 180 min sigue
@@ -54,6 +56,50 @@ function buildIssues(page: CrawledPage, inSearchConsole: boolean | null): string
   // GSC
   if (inSearchConsole === false) issues.push("no_gsc_impressions");
   return issues;
+}
+
+// Incidencias que se calculan comparando páginas entre sí (contenido duplicado)
+// o con los datos del negocio (SEO local), no mirando cada página por separado.
+// Se calculan una sola vez y las usan tanto las filas de AuditPage como las
+// Tareas automáticas.
+function computeCrossPageIssues(
+  pages: CrawledPage[],
+  linkGraph: { url: string; links: string[] }[],
+  project: { isLocalBusiness: boolean; phone: string | null; businessName: string | null; gbpName: string | null; address: string | null }
+): { issues: Map<string, string[]>; duplicates: Map<string, SimilarityMatch> } {
+  const issues = new Map<string, string[]>();
+  const push = (url: string, issue: string) => {
+    const arr = issues.get(url) ?? [];
+    if (!arr.includes(issue)) arr.push(issue);
+    issues.set(url, arr);
+  };
+
+  // Contenido duplicado: solo páginas indexables, 200 y con texto suficiente
+  // (en un texto corto casi todo se parece).
+  const comparable = pages.filter((p) => {
+    const robots = `${p.metaRobots ?? ""} ${p.xRobotsTag ?? ""}`.toLowerCase();
+    return p.statusCode === 200 && !robots.includes("noindex") && p.mainWordCount >= MIN_WORDS_FOR_SIMILARITY && p.contentHash && p.contentSignature;
+  });
+  const duplicates = findDuplicates(
+    comparable.map((p) => ({ url: p.url, hash: p.contentHash!, signature: p.contentSignature! }))
+  );
+  for (const [url, m] of duplicates) push(url, m.exact ? "duplicate_content" : "near_duplicate_content");
+
+  if (project.isLocalBusiness) {
+    const ctx: LocalContext = {
+      phone: normalizePhone(project.phone),
+      businessName: project.businessName ?? project.gbpName,
+      postalCode: postalCodeOf(project.address),
+    };
+    const local = buildLocalIssues(
+      pages.map((p) => ({ url: p.url, statusCode: p.statusCode, metaRobots: p.metaRobots, xRobotsTag: p.xRobotsTag, signals: p.localSignals })),
+      linkGraph,
+      ctx
+    );
+    for (const [url, list] of local) for (const issue of list) push(url, issue);
+  }
+
+  return { issues, duplicates };
 }
 
 // Una auditoría "running" cuyo startedAt lleva demasiado tiempo (despliegue
@@ -134,7 +180,7 @@ export async function runAuditJob(): Promise<{ processed: number }> {
     const psiPromise = getPsiMetrics(run.startUrl).catch(() => null);
     const gscPromise = crossReferenceGsc(run.project.userId, run.project.gscSiteUrl).catch(() => null);
 
-    const crawl = await crawlSite(run.startUrl);
+    const crawl = await crawlSite(run.startUrl, { extractLocal: run.project.isLocalBusiness });
 
     if (crawl.robotsBlocked) {
       await prisma.auditRun.update({
@@ -190,6 +236,8 @@ export async function runAuditJob(): Promise<{ processed: number }> {
       if (m) metaCounts.set(m, (metaCounts.get(m) ?? 0) + 1);
     }
 
+    const cross = computeCrossPageIssues(crawl.pages, crawl.linkGraph, run.project);
+
     const pageRows = crawl.pages.map((page) => {
       const inSearchConsole = gscChecked ? (impressedUrls as Set<string>).has(page.url) : null;
       const issues = buildIssues(page, inSearchConsole);
@@ -198,6 +246,8 @@ export async function runAuditJob(): Promise<{ processed: number }> {
       if (tl && (titleCounts.get(tl) ?? 0) > 1) issues.push("duplicate_title");
       const ml = page.metaDescription?.toLowerCase().trim();
       if (ml && (metaCounts.get(ml) ?? 0) > 1) issues.push("duplicate_meta");
+      issues.push(...(cross.issues.get(page.url) ?? []));
+      const dup = cross.duplicates.get(page.url);
       return {
         auditRunId: run.id,
         url: page.url,
@@ -226,6 +276,10 @@ export async function runAuditJob(): Promise<{ processed: number }> {
         hasStructuredData: page.hasStructuredData,
         structuredDataTypes: page.structuredDataTypes as Prisma.InputJsonValue,
         hasOpenGraph: page.hasOpenGraph,
+        contentHash: page.contentHash,
+        nearDuplicateOf: dup?.of ?? null,
+        nearDuplicateSimilarity: dup?.similarity ?? null,
+        localSignals: page.localSignals ? (page.localSignals as unknown as Prisma.InputJsonValue) : Prisma.DbNull,
       };
     });
 
@@ -264,7 +318,7 @@ export async function runAuditJob(): Promise<{ processed: number }> {
     // Cada tipo de incidencia se convierte en una tarea con las URLs afectadas
     // y un texto de cómo solucionarlo. Las tareas de la auditoría anterior se
     // marcan como hechas (ya superadas por esta nueva).
-    await generateAuditTasks(run.projectId, crawl.pages, gscChecked, impressedUrls, titleCounts, metaCounts, deep);
+    await generateAuditTasks(run.projectId, crawl.pages, gscChecked, impressedUrls, titleCounts, metaCounts, deep, cross.issues);
 
     await notify({
       userId: run.project.userId,
@@ -311,6 +365,19 @@ const ISSUE_PRIORITY: Record<string, "alta" | "media" | "baja"> = {
   multiple_h1: "media",
   duplicate_meta: "media",
   redirect: "media",
+  duplicate_content: "alta",
+  near_duplicate_content: "media",
+  local_phone_missing: "alta",
+  local_phone_mismatch: "alta",
+  local_schema_phone_mismatch: "alta",
+  local_schema_name_mismatch: "media",
+  local_schema_address_mismatch: "media",
+  local_no_schema: "media",
+  local_no_contact_page: "media",
+  local_no_contact_link: "media",
+  local_no_map: "media",
+  local_phone_not_clickable: "media",
+  local_phone_rare: "baja",
   missing_alt: "baja",
   title_short: "baja",
   meta_short: "baja",
@@ -373,7 +440,8 @@ async function generateAuditTasks(
   impressedUrls: Set<string> | null,
   titleCounts: Map<string, number>,
   metaCounts: Map<string, number>,
-  deep: DeepResult | null
+  deep: DeepResult | null,
+  crossPageIssues: Map<string, string[]>
 ): Promise<void> {
   const deepMeta = deepTaskMeta(deep);
   const metaFor = (issue: string): TaskMeta | undefined => deepMeta.get(issue) ?? ISSUE_META[issue];
@@ -388,6 +456,7 @@ async function generateAuditTasks(
     if (tl && (titleCounts.get(tl) ?? 0) > 1) issues.push("duplicate_title");
     const ml = page.metaDescription?.toLowerCase().trim();
     if (ml && (metaCounts.get(ml) ?? 0) > 1) issues.push("duplicate_meta");
+    issues.push(...(crossPageIssues.get(page.url) ?? []));
 
     for (const issue of issues) {
       // Solo incidencias accionables (fix !== null) generan tarea — noindex y

@@ -15,7 +15,7 @@ import AuditIssuesList from "@/components/app/AuditIssuesList";
 import AuditDeepChecks from "@/components/app/AuditDeepChecks";
 import type { DeepResult } from "@/lib/audit/deep/types";
 import PositionDistribution, { type PositionBuckets } from "@/components/app/PositionDistribution";
-import { TECNICA_ISSUES, ONPAGE_ISSUES } from "@/lib/audit/issue-meta";
+import { TECNICA_ISSUES, ONPAGE_ISSUES, LOCAL_ISSUES } from "@/lib/audit/issue-meta";
 
 type CategoryScore = { score: number; max: number; detail: Record<string, number> };
 type CategoryScores = {
@@ -46,6 +46,10 @@ type AuditPage = {
   inSearchConsole: boolean | null;
   issues: string[] | null;
   wordCount: number | null;
+  nearDuplicateOf: string | null;
+  nearDuplicateSimilarity: number | null;
+  // Señales de SEO local; solo hay en auditorías de proyectos de negocio local.
+  localSignals: unknown | null;
 };
 
 // Shape de src/lib/audit/psi.ts#PsiResult — duplicado aquí (no server-only)
@@ -91,12 +95,13 @@ type AuditRun = {
   deepScore?: number | null;
 };
 
-type Tab = "resumen" | "tecnica" | "onpage" | "checks";
+type Tab = "resumen" | "tecnica" | "onpage" | "local" | "checks";
 
 const TABS: { key: Tab; label: string }[] = [
   { key: "resumen", label: "Resumen" },
   { key: "tecnica", label: "Auditoría Técnica" },
   { key: "onpage", label: "Elementos SEO" },
+  { key: "local", label: "SEO local" },
   { key: "checks", label: "Checks" },
 ];
 
@@ -551,6 +556,7 @@ export default function AuditoriaView({ projectId }: { projectId: string }) {
   }
 
   const pages = current?.pages ?? [];
+  const hasLocalData = pages.some((p) => p.localSignals);
   const pagesWithIssuesCount = pages.filter((p) => (p.issues?.length ?? 0) > 0).length;
   const totalIssueInstances = pages.reduce((sum, p) => sum + (p.issues?.length ?? 0), 0);
   const totalBrokenLinks = pages.reduce((sum, p) => sum + p.brokenLinksCount, 0);
@@ -659,7 +665,7 @@ export default function AuditoriaView({ projectId }: { projectId: string }) {
       {showContent && current && current.categoryScores && (
         <>
           <div className="inline-flex items-center gap-1 bg-black/[0.05] rounded-xl p-1">
-            {TABS.map((t) => (
+            {TABS.filter((t) => t.key !== "local" || hasLocalData).map((t) => (
               <button
                 key={t.key}
                 onClick={() => setTab(t.key)}
@@ -814,6 +820,10 @@ export default function AuditoriaView({ projectId }: { projectId: string }) {
 
           {tab === "onpage" && (
             <AuditIssuesList pages={pages} issueCodes={ONPAGE_ISSUES} gscChecked={current.gscChecked} />
+          )}
+
+          {tab === "local" && (
+            <AuditIssuesList pages={pages} issueCodes={LOCAL_ISSUES} gscChecked={current.gscChecked} />
           )}
         </>
       )}

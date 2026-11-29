@@ -22,6 +22,8 @@ type AuditPage = {
   imagesMissingAlt: number;
   brokenLinksCount: number;
   wordCount: number | null;
+  nearDuplicateOf?: string | null;
+  nearDuplicateSimilarity?: number | null;
 };
 
 // Contexto breve por tipo de incidencia — el dato concreto que explica por
@@ -51,6 +53,11 @@ function issueDetail(issue: string, page: AuditPage): string | null {
     case "missing_h1":
     case "multiple_h1":
       return `${page.h1Count ?? 0} H1${page.h1Text ? `: "${page.h1Text}"` : ""}`;
+    case "duplicate_content":
+    case "near_duplicate_content":
+      return page.nearDuplicateOf
+        ? `${page.nearDuplicateSimilarity ?? ""}${page.nearDuplicateSimilarity ? " % " : ""}igual que ${page.nearDuplicateOf}`
+        : null;
     case "redirect":
       return page.statusCode ? `HTTP ${page.statusCode}` : null;
     case "noindex":
