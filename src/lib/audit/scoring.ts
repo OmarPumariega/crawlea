@@ -40,7 +40,9 @@ export function computeScore(
 
   // Indexabilidad
   const httpsOk = homepage ? homepage.isHttps : true;
-  const sinCanonical = pages.filter((p) => !p.canonicalUrl).length;
+  // Las páginas que no llegaron a cargar no se penalizan por lo que no se pudo leer
+  // (su problema ya consta como incidencia `load_failed`).
+  const sinCanonical = pages.filter((p) => !p.loadFailed && !p.canonicalUrl).length;
   const noindexPages = pages.filter((p) => p.metaRobots?.toLowerCase().includes("noindex")).length;
 
   let indexScore = WEIGHTS.indexabilidad;
@@ -80,6 +82,7 @@ export function computeScore(
 
   // On-page (títulos, meta descriptions, H1) — tipo Screaming Frog.
   const paginasConIssuesOnPage = pages.filter((p) => {
+    if (p.loadFailed) return false;
     return !p.title ||
       (p.titleLength !== null && (p.titleLength < 30 || p.titleLength > 65)) ||
       !p.metaDescription ||

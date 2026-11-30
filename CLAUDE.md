@@ -429,7 +429,10 @@ sitio; ver el apartado "Copilot" más abajo.
   Tareas automáticas descritas arriba y dispara avisos por email. El procesamiento
   de auditorías (incluidas las mensuales programadas) va fire-and-forget desde
   `instrumentation-node.ts`, fuera de la cadena secuencial del cron — un crawl largo
-  no bloquea rank tracking ni geogrid de otros proyectos.
+  no bloquea rank tracking ni geogrid de otros proyectos. **Una página lenta nunca tumba la auditoría:**
+  el límite de tiempo por página cubre también la lectura del cuerpo, que se reintenta una vez con más
+  margen (25 s) y, si sigue sin cargar, la página queda marcada con la incidencia `load_failed` («Página que
+  no carga», prioridad alta, genera Tarea) y no penaliza en la nota por lo que no se pudo leer.
 - **Auditoría profunda** (pestaña *Checks* de Auditoría, `src/lib/audit/deep/`, gratis): además del
   rastreo, cada auditoría analiza la página de inicio con ~85 comprobaciones deterministas en 10
   categorías (rastreo, URL, on-page, contenido, schema, rendimiento, accesibilidad, E-E-A-T,

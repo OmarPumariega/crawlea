@@ -17,6 +17,14 @@ export type IssueMeta = {
 };
 
 export const ISSUE_META: Record<string, IssueMeta> = {
+  load_failed: {
+    label: "Página que no carga (tiempo agotado)",
+    description:
+      "La página no llegó a descargarse entera: el servidor tardó demasiado en responder o cortó la conexión, incluso tras reintentarlo con más margen. Googlebot tiene el mismo problema.",
+    fix: "Revisa la velocidad del servidor para esa URL: activa caché de página (en WordPress/WooCommerce, un plugin de caché o la caché del hosting), desactiva plugins lentos, y comprueba límites del hosting o un firewall que corte a los rastreadores.",
+    passText: "Todas las páginas rastreadas se descargaron completas.",
+    tab: "tecnica",
+  },
   missing_canonical: {
     label: "Sin etiqueta canonical",
     description: "No se encontró etiqueta canonical en el <head>.",

@@ -13,6 +13,8 @@ const MAX_PAGES = 5000;
 // pasan de 6-8 niveles).
 const MAX_DEPTH = 20;
 const PAGE_TIMEOUT_MS = 10000;
+// Segundo intento de una página que se cortó por tiempo: más margen para tiendas lentas.
+const PAGE_RETRY_TIMEOUT_MS = 25000;
 const PAGE_DELAY_MS = 400;
 // Concurrency control: rastrea varias páginas en paralelo para no sumar
 // secuencialmente la latencia de cada fetch. 4 peticiones simultáneas es
@@ -66,6 +68,9 @@ export type CrawledPage = {
   structuredDataTypes: string[];
   // Presencia de Open Graph (afecta la apariencia al compartir en redes).
   hasOpenGraph: boolean;
+  // La página no llegó a cargarse entera (tiempo agotado o conexión cortada tras
+  // reintentarlo). No se guarda en BD: solo genera la incidencia `load_failed`.
+  loadFailed?: boolean;
 };
 
 export type CrawlResult = {
@@ -107,9 +112,9 @@ type PageAnalysis = {
   internalLinks: string[];
 };
 
-async function fetchAndAnalyzePage(url: string, origin: string): Promise<PageAnalysis> {
+function blankPage(url: string): CrawledPage {
   const isHttps = new URL(url).protocol === "https:";
-  const base: CrawledPage = {
+  return {
     url,
     statusCode: null,
     isHttps,
@@ -136,17 +141,37 @@ async function fetchAndAnalyzePage(url: string, origin: string): Promise<PageAna
     structuredDataTypes: [],
     hasOpenGraph: false,
   };
+}
 
-  let res: Response;
-  try {
-    res = await fetch(url, {
-      headers: { "User-Agent": CRAWLER_USER_AGENT },
-      signal: AbortSignal.timeout(PAGE_TIMEOUT_MS),
-      redirect: "follow",
-    });
-  } catch {
-    return { page: base, internalLinks: [] };
+async function fetchAndAnalyzePage(url: string, origin: string): Promise<PageAnalysis> {
+  const base = blankPage(url);
+
+  // El límite de tiempo cubre TAMBIÉN la lectura del cuerpo, y una tienda lenta
+  // (WooCommerce sin caché, por ejemplo) puede cortarse a mitad de página. Un
+  // fallo así solo puede costar esa página, nunca la auditoría entera: se
+  // reintenta una vez con más margen y, si sigue sin ir, la página queda sin
+  // contenido (con su código HTTP si llegó a responder).
+  let res: Response | null = null;
+  let html: string | null = null;
+  let bodyFailed = false;
+  for (const timeoutMs of [PAGE_TIMEOUT_MS, PAGE_RETRY_TIMEOUT_MS]) {
+    res = null;
+    bodyFailed = false;
+    try {
+      const r = await fetch(url, {
+        headers: { "User-Agent": CRAWLER_USER_AGENT },
+        signal: AbortSignal.timeout(timeoutMs),
+        redirect: "follow",
+      });
+      res = r;
+      const ct = r.headers.get("content-type") ?? "";
+      if (r.ok && ct.includes("text/html")) html = await r.text();
+      break;
+    } catch {
+      if (res) bodyFailed = true;
+    }
   }
+  if (!res) return { page: { ...base, loadFailed: true }, internalLinks: [] };
 
   // Identidad del nodo = URL final tras redirect, no la solicitada — evita
   // entradas fantasma en el linkGraph y de paso unifica http/https cuando el
@@ -156,12 +181,8 @@ async function fetchAndAnalyzePage(url: string, origin: string): Promise<PageAna
   base.isRedirect = res.redirected; // fetch sigue la redirección; esto marca que hubo 3xx
   base.xRobotsTag = res.headers.get("x-robots-tag");
 
-  const contentType = res.headers.get("content-type") ?? "";
-  if (!res.ok || !contentType.includes("text/html")) {
-    return { page: base, internalLinks: [] };
-  }
-
-  const html = await res.text();
+  if (bodyFailed) return { page: { ...base, loadFailed: true }, internalLinks: [] };
+  if (html === null) return { page: base, internalLinks: [] }; // respuesta no HTML o con error HTTP: no hay nada que analizar
   const $ = cheerio.load(html);
 
   // On-page: title, meta description, H1 (lo que Screaming Frog reporta).
@@ -325,7 +346,10 @@ export async function crawlSite(startUrl: string): Promise<CrawlResult> {
     if (batch.length === 0) continue;
 
     const results = await Promise.all(
-      batch.map((item) => fetchAndAnalyzePage(item.url, origin))
+      batch.map((item) =>
+        // Red de seguridad: ninguna página puede abortar el rastreo entero.
+        fetchAndAnalyzePage(item.url, origin).catch((): PageAnalysis => ({ page: { ...blankPage(item.url), loadFailed: true }, internalLinks: [] }))
+      )
     );
 
     for (let i = 0; i < results.length; i++) {

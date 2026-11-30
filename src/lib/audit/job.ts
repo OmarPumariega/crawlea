@@ -24,6 +24,11 @@ const THIN_CONTENT_WORDS = 300; // bajo este nº de palabras → thin content
 
 function buildIssues(page: CrawledPage, inSearchConsole: boolean | null): string[] {
   const issues: string[] = [];
+  // La página no cargó (tiempo agotado o conexión cortada): el resto de checks no aplican.
+  if (page.loadFailed) {
+    issues.push("load_failed");
+    return issues;
+  }
   // Indexabilidad
   if (!page.canonicalUrl) issues.push("missing_canonical");
   if (page.metaRobots?.toLowerCase().includes("noindex")) issues.push("noindex");
@@ -311,6 +316,7 @@ const ISSUE_PRIORITY: Record<string, "alta" | "media" | "baja"> = {
   multiple_h1: "media",
   duplicate_meta: "media",
   redirect: "media",
+  load_failed: "alta",
   missing_alt: "baja",
   title_short: "baja",
   meta_short: "baja",
