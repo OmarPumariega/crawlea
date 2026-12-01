@@ -287,7 +287,11 @@ async function checkLinkStatus(url: string): Promise<number | null> {
   }
 }
 
-export async function crawlSite(startUrl: string): Promise<CrawlResult> {
+// Avance del rastreo para mostrarlo en vivo: fase, elementos hechos y total estimado
+// (en la fase de páginas el total crece según se descubren enlaces nuevos).
+export type CrawlProgress = { phase: "pages" | "links"; done: number; total: number };
+
+export async function crawlSite(startUrl: string, onProgress?: (p: CrawlProgress) => void): Promise<CrawlResult> {
   const start = normalizeUrl(startUrl);
   if (!start) return { pages: [], robotsBlocked: false, sitemapFound: false, robotsContent: null, sitemapUrlCount: null, sitemapUrls: [], sitemapFullUrls: [], linkGraph: [], truncated: false };
 
@@ -375,6 +379,7 @@ export async function crawlSite(startUrl: string): Promise<CrawlResult> {
       }
     }
 
+    onProgress?.({ phase: "pages", done: pages.length, total: pages.length + queue.length });
     await sleep(PAGE_DELAY_MS);
   }
 
@@ -392,6 +397,7 @@ export async function crawlSite(startUrl: string): Promise<CrawlResult> {
     const slice = toCheck.slice(i, i + LINK_CHECK_CONCURRENCY);
     const statuses = await Promise.all(slice.map(checkLinkStatus));
     slice.forEach((url, j) => linkStatus.set(url, statuses[j]));
+    onProgress?.({ phase: "links", done: Math.min(i + LINK_CHECK_CONCURRENCY, toCheck.length), total: toCheck.length });
     await sleep(LINK_CHECK_DELAY_MS);
   }
 

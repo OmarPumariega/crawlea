@@ -89,6 +89,10 @@ type AuditRun = {
   psiData?: PsiData | null;
   deepChecks?: DeepResult | null;
   deepScore?: number | null;
+  // Avance en vivo mientras corre (vacío al terminar).
+  progressPhase?: "pages" | "links" | "deep" | "saving" | null;
+  progressDone?: number | null;
+  progressTotal?: number | null;
 };
 
 type Tab = "resumen" | "tecnica" | "onpage" | "checks";
@@ -615,8 +619,26 @@ export default function AuditoriaView({ projectId }: { projectId: string }) {
             <Loader2 className="h-4 w-4 animate-spin shrink-0" />
             {current.status === "pending"
               ? "En cola — el procesador revisa cada ~60s, empezará en breve."
-              : "Rastreando el sitio y consultando PageSpeed..."}
+              : current.progressPhase === "pages"
+                ? `Rastreando páginas: ${(current.progressDone ?? 0).toLocaleString("es-ES")} de ~${(current.progressTotal ?? 0).toLocaleString("es-ES")}`
+                : current.progressPhase === "links"
+                  ? `Comprobando enlaces: ${(current.progressDone ?? 0).toLocaleString("es-ES")} de ${(current.progressTotal ?? 0).toLocaleString("es-ES")}`
+                  : current.progressPhase === "deep"
+                    ? "Revisión profunda de la página de inicio…"
+                    : current.progressPhase === "saving"
+                      ? "Guardando resultados…"
+                      : "Rastreando el sitio y consultando PageSpeed..."}
           </div>
+          {current.status === "running" && (current.progressPhase === "pages" || current.progressPhase === "links") && (current.progressTotal ?? 0) > 0 && (
+            <div className="pl-6 pt-1">
+              <div className="h-2 overflow-hidden rounded-full bg-brand-50">
+                <div className="h-full rounded-full bg-brand-500 transition-[width] duration-500" style={{ width: `${Math.min(100, Math.round(((current.progressDone ?? 0) / (current.progressTotal ?? 1)) * 100))}%` }} />
+              </div>
+              {current.progressPhase === "pages" && (
+                <p className="mt-1 text-xs text-ink-faint">El total es una estimación: crece según se descubren páginas nuevas.</p>
+              )}
+            </div>
+          )}
           {current.status === "pending" && (
             <p className="text-xs text-ink-soft pl-6">
               Las auditorías se procesan en segundo plano. Espera hasta un minuto

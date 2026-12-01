@@ -432,7 +432,12 @@ sitio; ver el apartado "Copilot" más abajo.
   no bloquea rank tracking ni geogrid de otros proyectos. **Una página lenta nunca tumba la auditoría:**
   el límite de tiempo por página cubre también la lectura del cuerpo, que se reintenta una vez con más
   margen (25 s) y, si sigue sin cargar, la página queda marcada con la incidencia `load_failed` («Página que
-  no carga», prioridad alta, genera Tarea) y no penaliza en la nota por lo que no se pudo leer.
+  no carga», prioridad alta, genera Tarea) y no penaliza en la nota por lo que no se pudo leer. **Progreso en vivo:**
+  `crawlSite` avisa de su avance (`onProgress`) y el job lo guarda cada ≤3 s en
+  `AuditRun.progressPhase/progressDone/progressTotal` (fases páginas → enlaces → revisión profunda →
+  guardado; se vacía al terminar; escrituras en cadena y esperadas antes del estado final); la vista, que
+  ya consulta cada 3 s, muestra la barra («Rastreando páginas: 340 de ~560»; el total es una estimación
+  que crece al descubrir páginas).
 - **Auditoría profunda** (pestaña *Checks* de Auditoría, `src/lib/audit/deep/`, gratis): además del
   rastreo, cada auditoría analiza la página de inicio con ~85 comprobaciones deterministas en 10
   categorías (rastreo, URL, on-page, contenido, schema, rendimiento, accesibilidad, E-E-A-T,

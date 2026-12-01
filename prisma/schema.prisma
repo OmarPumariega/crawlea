@@ -450,6 +450,10 @@ model AuditRun {
   gscChecked      Boolean     @default(false)
   linkGraph       Json? // grafo de enlaces internos { url, links[] } (PageRank/enlazado M interno)
   deepChecks      Json? // auditoría profunda de la home (DeepResult: ~85 checks con cómo arreglarlos y documentación oficial)
+  // Avance en vivo mientras corre (se vacía al terminar): fase, hechas y total estimado.
+  progressPhase   String? // "pages" | "links" | "deep" | "saving"
+  progressDone    Int?
+  progressTotal   Int?
   deepScore       Float? // nota 0-100 de la auditoría profunda (independiente de overallScore, para no romper la comparación histórica)
   errorMessage    String?
   pages           AuditPage[]

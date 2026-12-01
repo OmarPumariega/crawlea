@@ -335,3 +335,8 @@ Columnas añadidas para no descartar nada de lo ya pagado (todas opcionales; fil
 ## `UrlAnalysis.competitorId` (Analizador de URL → Competidores)
 
 FK opcional a `Competitor` (borrado en cascada). Null = análisis normal del proyecto (historial del Analizador); con valor = análisis automático de la página de ese competidor, que alimenta la comparativa técnica y el Informe.
+
+
+## `AuditRun.progressPhase/progressDone/progressTotal` (progreso en vivo)
+
+Solo tienen valor mientras la auditoría está `running` (fase `pages` | `links` | `deep` | `saving`, hechas y total estimado); se ponen a null al completar o fallar. Durante la fase `pages`, `pagesCrawled` también se va actualizando.

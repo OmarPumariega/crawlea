@@ -1,6 +1,6 @@
 import { prisma } from "@/lib/db/prisma";
 import { Prisma } from "@prisma/client";
-import { crawlSite, type CrawledPage } from "@/lib/audit/crawler";
+import { crawlSite, type CrawledPage, type CrawlProgress } from "@/lib/audit/crawler";
 import { getPsiMetrics } from "@/lib/audit/psi";
 import { crossReferenceGsc } from "@/lib/audit/gsc-crossref";
 import { computeScore } from "@/lib/audit/scoring";
@@ -132,6 +132,23 @@ export async function runAuditJob(): Promise<{ processed: number }> {
     data: { status: "running", startedAt: new Date() },
   });
 
+  // Avance en vivo: se escribe como mucho cada 3 s y SIEMPRE en cadena (una
+  // escritura tras otra), para poder esperarlas antes del guardado final y que
+  // ninguna llegue tarde y deje «en curso» una auditoría ya terminada.
+  let progressChain: Promise<unknown> = Promise.resolve();
+  let lastProgressAt = 0;
+  let lastPhase = "";
+  const writeProgress = (data: { progressPhase: string; progressDone?: number | null; progressTotal?: number | null; pagesCrawled?: number }) => {
+    progressChain = progressChain.then(() => prisma.auditRun.update({ where: { id: run.id }, data })).catch(() => {});
+  };
+  const onProgress = (p: CrawlProgress) => {
+    const now = Date.now();
+    if (p.phase === lastPhase && now - lastProgressAt < 3000) return;
+    lastPhase = p.phase;
+    lastProgressAt = now;
+    writeProgress({ progressPhase: p.phase, progressDone: p.done, progressTotal: p.total, ...(p.phase === "pages" ? { pagesCrawled: p.done } : {}) });
+  };
+
   try {
     // PSI y GSC son independientes del crawl — arrancan en paralelo para no
     // sumar su latencia (PSI solo: 5-15s) al final del job. Si robots bloquea
@@ -139,12 +156,14 @@ export async function runAuditJob(): Promise<{ processed: number }> {
     const psiPromise = getPsiMetrics(run.startUrl).catch(() => null);
     const gscPromise = crossReferenceGsc(run.project.userId, run.project.gscSiteUrl).catch(() => null);
 
-    const crawl = await crawlSite(run.startUrl);
+    const crawl = await crawlSite(run.startUrl, onProgress);
+    await progressChain;
 
     if (crawl.robotsBlocked) {
       await prisma.auditRun.update({
         where: { id: run.id },
         data: {
+          progressPhase: null, progressDone: null, progressTotal: null,
           status: "completed",
           completedAt: new Date(),
           robotsBlocked: true,
@@ -168,6 +187,7 @@ export async function runAuditJob(): Promise<{ processed: number }> {
 
     // Auditoría profunda de la home (checks tipo Microaudit). Se aísla: si
     // falla no tumba la auditoría del sitio, simplemente queda sin ella.
+    await prisma.auditRun.update({ where: { id: run.id }, data: { progressPhase: "deep", progressDone: null, progressTotal: null } }).catch(() => {});
     const deep = await runDeepAudit({
       url: run.startUrl,
       robotsTxt: crawl.robotsContent,
@@ -178,6 +198,7 @@ export async function runAuditJob(): Promise<{ processed: number }> {
       console.error("[audit] deep:", e);
       return null;
     });
+    await prisma.auditRun.update({ where: { id: run.id }, data: { progressPhase: "saving" } }).catch(() => {});
 
     const { overallScore, categoryScores } = computeScore(
       crawl.pages,
@@ -246,6 +267,7 @@ export async function runAuditJob(): Promise<{ processed: number }> {
       prisma.auditRun.update({
         where: { id: run.id },
         data: {
+          progressPhase: null, progressDone: null, progressTotal: null,
           status: "completed",
           completedAt: new Date(),
           pagesCrawled: crawl.pages.length,
@@ -284,9 +306,10 @@ export async function runAuditJob(): Promise<{ processed: number }> {
     return { processed: 1 };
   } catch (error) {
     const message = error instanceof Error ? error.message : "Error desconocido";
+    await progressChain; // que ninguna escritura de avance llegue después del estado final
     await prisma.auditRun.update({
       where: { id: run.id },
-      data: { status: "failed", completedAt: new Date(), errorMessage: message },
+      data: { status: "failed", completedAt: new Date(), errorMessage: message, progressPhase: null, progressDone: null, progressTotal: null },
     });
     await notify({
       userId: run.project.userId,
