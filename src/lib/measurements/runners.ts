@@ -9,6 +9,7 @@ import { assertWithinSpendLimit } from "@/lib/dataforseo/spend";
 import { fetchBacklinkSummary, fetchTopBacklinks } from "@/lib/backlinks/dataforseo";
 import { alertBacklinksLost } from "@/lib/notifications/alerts";
 import { normalizeDomain } from "@/lib/rank/serp";
+import { queueGeogridRepeats } from "@/lib/geogrid/repeat";
 import type { MeasurementModuleId } from "@/lib/measurements/modules";
 
 // Cada runner repite UNA medición de un módulo para un proyecto y guarda el resultado donde lo guardaría el
@@ -55,16 +56,8 @@ async function runGeogrid(project: ProjectRow): Promise<RunResult> {
   if (!project.isLocalBusiness) throw new Error("El proyecto no es un negocio local.");
   const pending = await prisma.geogridRun.count({ where: { projectId: project.id, status: { in: ["pending", "running"] } } });
   if (pending > 0) throw new Error("Ya hay un mapa en curso.");
-  const recent = await prisma.geogridRun.findMany({
-    where: { projectId: project.id, status: "completed" },
-    orderBy: { triggeredAt: "desc" },
-    take: 30,
-    select: { keyword: true, gridSize: true, radiusKm: true, centerLat: true, centerLng: true, zoom: true },
-  });
-  const seen = new Set<string>();
-  const configs = recent.filter((r) => (seen.has(r.keyword) ? false : (seen.add(r.keyword), true))).slice(0, MAX_GEOGRID_REPEATS);
+  const configs = await queueGeogridRepeats(project.id, MAX_GEOGRID_REPEATS);
   if (configs.length === 0) throw new Error("Aún no hay ningún mapa de calor que repetir. Lanza uno desde SEO local.");
-  await prisma.geogridRun.createMany({ data: configs.map((c) => ({ projectId: project.id, ...c })) });
   return { message: `${configs.length} mapa${configs.length === 1 ? "" : "s"} en cola: ${configs.map((c) => `«${c.keyword}»`).join(", ")}` };
 }
 

@@ -1,7 +1,7 @@
 "use client";
 
 import { useEffect, useRef, useState } from "react";
-import { Loader2, XCircle, GitCompareArrows, Check, MapPin, Star, MousePointerClick, Trash2, Trophy } from "lucide-react";
+import { Loader2, XCircle, GitCompareArrows, Check, MapPin, Star, MousePointerClick, Trash2, Trophy, RefreshCw } from "lucide-react";
 import { cn } from "@/lib/utils";
 import StatTile from "@/components/ui/StatTile";
 import Modal from "@/components/app/Modal";
@@ -442,6 +442,65 @@ export default function GeogridView({
     pollRun(data.id);
   }
 
+  // «Volver a medir»: repite con un clic la configuración (keyword, rejilla, radio) de un mapa ya hecho.
+  const busy = current?.status === "pending" || current?.status === "running";
+  const [repeating, setRepeating] = useState(false);
+  async function remeasure(run: GeogridRun) {
+    setError("");
+    setRepeating(true);
+    try {
+      const res = await fetch(`/api/proyectos/${projectId}/geogrid`, {
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({ keyword: run.keyword, gridSize: run.gridSize, radiusKm: run.radiusKm }),
+      });
+      const data = await res.json();
+      if (!res.ok) {
+        setError(data.error ?? "Error al volver a medir");
+        return;
+      }
+      setCompareIds([]);
+      setHistory((prev) => [data, ...prev]);
+      setCurrent(data);
+      pollRun(data.id);
+    } finally {
+      setRepeating(false);
+    }
+  }
+  // «Repetir todos»: una medición nueva por cada keyword ya medida (la última configuración de cada una).
+  const repeatableRuns = (() => {
+    const seen = new Set<string>();
+    return history.filter((r) => r.status === "completed" && (seen.has(r.keyword) ? false : (seen.add(r.keyword), true)));
+  })();
+  async function remeasureAll() {
+    setError("");
+    setRepeating(true);
+    try {
+      const res = await fetch(`/api/proyectos/${projectId}/geogrid`, {
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({ repeatAll: true }),
+      });
+      const data = await res.json();
+      if (!res.ok) {
+        setError(data.error ?? "Error al repetir los mapas");
+        return;
+      }
+      setCompareIds([]);
+      const list: GeogridRun[] = await fetch(`/api/proyectos/${projectId}/geogrid`).then((r) => r.json());
+      if (Array.isArray(list)) {
+        setHistory(list);
+        const first = [...list].reverse().find((r) => r.status === "pending" || r.status === "running") ?? list[0];
+        if (first) {
+          setCurrent(first);
+          pollRun(first.id);
+        }
+      }
+    } finally {
+      setRepeating(false);
+    }
+  }
+
   // Delta de posición media de un run vs el anterior de la misma keyword.
   function avgDelta(run: GeogridRun): { improved: boolean; worsened: boolean; diff: number } | null {
     if (run.averagePosition === null) return null;
@@ -620,9 +679,9 @@ export default function GeogridView({
           numerado por punto (mismo lenguaje visual que LocalFalcon/DinoRank)
           y un panel lateral con el pack local real del punto seleccionado. */}
       <div className="space-y-3 rounded-[20px] border border-line bg-surface p-5 shadow-card">
-        <div className="flex items-center gap-2">
+        <div className="flex flex-wrap items-center gap-2">
           <MapPin className="h-4 w-4 text-ink-soft" />
-          <div>
+          <div className="min-w-0">
             <h3 className="text-sm font-semibold text-ink">
               {current?.status === "completed" ? current.keyword : businessName ?? "Centro del negocio"}
             </h3>
@@ -635,6 +694,34 @@ export default function GeogridView({
               </p>
             )}
           </div>
+          {current?.status === "completed" && !canCompare && (
+            <div className="ml-auto flex flex-wrap items-center gap-2">
+              <button
+                type="button"
+                onClick={() => remeasure(current)}
+                disabled={repeating || busy}
+                className="flex items-center gap-2 rounded-full bg-brand px-4 py-2 text-sm font-semibold text-white hover:bg-brand-strong disabled:opacity-50"
+                title={`Repite «${current.keyword}» con la misma rejilla (${current.gridSize}×${current.gridSize}) y radio (${current.radiusKm} km)`}
+              >
+                {repeating ? <Loader2 className="h-4 w-4 animate-spin" /> : <RefreshCw className="h-4 w-4" />}
+                Volver a medir <span className="font-normal text-white/70">{fmtCredits(geogridCostUsd(current.gridSize))}</span>
+              </button>
+              {repeatableRuns.length > 1 && (
+                <button
+                  type="button"
+                  onClick={() => {
+                    const cost = repeatableRuns.reduce((a, r) => a + geogridCostUsd(r.gridSize), 0);
+                    if (window.confirm(`Se repetirán ${repeatableRuns.length} mapas (${repeatableRuns.map((r) => r.keyword).join(", ")}) por ${fmtCredits(cost)}. ¿Continuar?`)) remeasureAll();
+                  }}
+                  disabled={repeating || busy}
+                  className="flex items-center gap-2 rounded-full border border-line bg-surface px-4 py-2 text-sm font-semibold text-ink hover:border-brand-100 disabled:opacity-50"
+                  title="Vuelve a medir la última configuración de cada palabra clave"
+                >
+                  Repetir los {repeatableRuns.length} mapas
+                </button>
+              )}
+            </div>
+          )}
         </div>
 
         {centerLat === null || centerLng === null ? (

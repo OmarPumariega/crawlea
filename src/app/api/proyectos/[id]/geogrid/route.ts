@@ -1,5 +1,6 @@
 import { requireSession, projectForSession, moduleGate } from "@/lib/auth-guards";
 import { prisma } from "@/lib/db/prisma";
+import { queueGeogridRepeats } from "@/lib/geogrid/repeat";
 import { NextRequest, NextResponse } from "next/server";
 
 const GRID_SIZES = [3, 5, 7];
@@ -57,6 +58,20 @@ export async function POST(
     body = await req.json();
   } catch {
     return NextResponse.json({ error: "Cuerpo de la petición inválido" }, { status: 400 });
+  }
+
+  // «Repetir todos»: vuelve a lanzar la última configuración de cada keyword ya medida.
+  if (body.repeatAll === true) {
+    const active = await prisma.geogridRun.count({ where: { projectId: id, status: { in: ["pending", "running"] } } });
+    if (active > 0) return NextResponse.json({ error: "Ya hay un mapa en curso." }, { status: 409 });
+    const queued = await queueGeogridRepeats(id, 10);
+    if (queued.length === 0) {
+      return NextResponse.json({ error: "Aún no hay ningún mapa que repetir." }, { status: 422 });
+    }
+    import("@/lib/geogrid/job")
+      .then(({ runGeogridJob }) => runGeogridJob())
+      .catch((e) => console.error("[geogrid] fire-and-forget:", e));
+    return NextResponse.json({ queued }, { status: 201 });
   }
 
   const keyword = typeof body.keyword === "string" ? body.keyword.trim() : "";
