@@ -103,9 +103,9 @@ function dayKey(iso: string): string {
 // Escala de color por posición — misma idea que scoring.ts en Auditoría:
 // explicable y con umbrales fijos, nunca una caja negra. "Sin chequeo" (n/s)
 // se distingue de "chequeado pero fuera del depth" (—): son señales distintas.
-function positionCell(position: number | null | undefined, checked: boolean): { bg: string; text: string; label: string } {
+function positionCell(position: number | null | undefined, checked: boolean, depth?: number): { bg: string; text: string; label: string } {
   if (!checked) return { bg: "bg-background", text: "text-ink-faint", label: "n/s" };
-  if (position === null || position === undefined) return { bg: "bg-alert-tint", text: "text-alert-ink", label: "—" };
+  if (position === null || position === undefined) return { bg: "bg-alert-tint", text: "text-alert-ink", label: depth ? `+${depth}` : "—" };
   if (position <= 3) return { bg: "bg-brand-100", text: "text-brand-700", label: String(position) };
   if (position <= 10) return { bg: "bg-accent-tint", text: "text-accent-ink", label: String(position) };
   if (position <= 20) return { bg: "bg-accent-tint", text: "text-accent-ink", label: String(position) };
@@ -602,7 +602,7 @@ export default function RankView({ projectId }: { projectId: string }) {
     // Si hay varios chequeos el mismo día, nos quedamos con el último
     // (positions ya viene ordenado desc por checkedAt).
     const match = kw.positions.find((p) => dayKey(p.checkedAt) === key);
-    return positionCell(match?.position, Boolean(match));
+    return positionCell(match?.position, Boolean(match), kw.depth);
   }
 
   // Variación (R5): compara el primer y el último chequeo con posición real
@@ -1087,7 +1087,7 @@ export default function RankView({ projectId }: { projectId: string }) {
                         );
                       })}
                       <td className="py-2.5 px-3 text-right text-ink font-medium tabular-nums whitespace-nowrap">
-                        {kw.lastPosition === null ? <span className="text-ink-faint font-normal">—</span> : `#${kw.lastPosition}`}
+                        {kw.lastPosition === null ? <span className="text-ink-faint font-normal" title={`No aparece entre los ${kw.depth} primeros resultados`}>{kw.lastCheckedAt ? `+${kw.depth}` : "—"}</span> : `#${kw.lastPosition}`}
                       </td>
                       <td className="py-2.5 px-3 text-right tabular-nums whitespace-nowrap">
                         {(() => {

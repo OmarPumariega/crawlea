@@ -5,6 +5,7 @@ import { rankCheckCostUsd } from "@/lib/dataforseo/pricing";
 import { checkSerpRank, normalizeDomain } from "@/lib/rank/serp";
 import { madridDayBounds } from "@/lib/rank/day-guard";
 import { planAllowsModule } from "@/lib/plans";
+import { queueUrlResolution } from "@/lib/rank/resolve";
 import { AI_OVERVIEW_EXTRA_COST_USD } from "@/lib/ai-visibility/overview";
 
 // Comprueba la posición orgánica de una RankKeyword contra DataForSEO SERP y
@@ -207,17 +208,33 @@ export async function checkRankKeyword(rankKeywordId: string): Promise<{
   // Fire-and-forget: no bloquea la respuesta al usuario (el scraping son 10
   // páginas y puede tardar varios segundos). El SERP ya está cacheado así que
   // es gratis — nunca se paga un segundo SERP para el TF-IDF.
-  import("@/lib/tfidf/auto")
-    .then(({ autoRunTfidf }) =>
-      autoRunTfidf({
-        projectId: rk.projectId,
-        keyword: rk.keyword,
-        locationCode: rk.locationCode,
-        languageCode: rk.languageCode,
-        device: rk.device,
-      })
-    )
-    .catch((e) => console.error(`[rank→tfidf] keyword "${rk.keyword}":`, e));
+  // Si Google ocultó las direcciones de algunos resultados (google.com/goto), se encola su resolución en la cola
+  // estándar de DataForSEO (barata, unos minutos): al terminar completa las URLs y lanza el TF-IDF con las páginas
+  // exactas. Si todas las URLs ya eran reales, el TF-IDF se lanza ya.
+  const needsResolution = !!results && results.some((r) => !r.urlExact);
+  if (needsResolution) {
+    await queueUrlResolution({
+      projectId: rk.projectId,
+      rankKeywordId: rk.id,
+      keyword: rk.keyword,
+      locationCode: rk.locationCode,
+      languageCode: rk.languageCode,
+      device: rk.device,
+      depth: rk.depth,
+    });
+  } else {
+    import("@/lib/tfidf/auto")
+      .then(({ autoRunTfidf }) =>
+        autoRunTfidf({
+          projectId: rk.projectId,
+          keyword: rk.keyword,
+          locationCode: rk.locationCode,
+          languageCode: rk.languageCode,
+          device: rk.device,
+        })
+      )
+      .catch((e) => console.error(`[rank→tfidf] keyword "${rk.keyword}":`, e));
+  }
 
   return {
     position: rank.position,

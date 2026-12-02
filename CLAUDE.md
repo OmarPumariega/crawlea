@@ -358,6 +358,17 @@ sitio; ver el apartado "Copilot" más abajo.
   reales de `GET /v3/serp/google/locations/ES`, sin coste): sin elegir nada, España
   nacional (`locationCode` 2724). Posición actual con flecha de tendencia, mejor
   histórica y sparkline de evolución. Importa keywords desde un estudio del Módulo 1.
+  **Google oculta los resultados tras `google.com/goto` (desde ago-oct 2026):** DataForSEO devuelve cada
+  orgánico con `domain: "google.com"` y una URL de redirección; el dominio real solo viaja en `breadcrumb`/
+  `website_name`. `src/lib/serp/real-domain.ts` (puro) lo recupera en origen y `organic-results.ts` guarda el SERP
+  completo de cada chequeo en `RankPosition.results` (posición, dominio, URL, `urlExact`, título, snippet, miga,
+  sitelinks...), que muestra la tarjeta **«Quién sale en Google»** (`SerpResultsCard`, `/rank/keywords/[kwId]/serp`),
+  el Copilot, el Informe y el MCP `get_rank_serp`. La URL exacta no llega en la consulta rápida: tras cada chequeo
+  fresco se encola una tarea en la cola estándar de DataForSEO (`src/lib/rank/resolve.ts`, modelo `SerpResolveTask`,
+  ≈0,0006 $/10 resultados; `resolve_goto_urls` en live tarda 2-3 min y con depth 100 da timeout) y el cron
+  (`pollUrlResolutions`, al inicio de `runRankJob`) completa las URLs en el chequeo y en `SerpCache`, y entonces lanza el
+  TF-IDF con las páginas exactas. Un resultado con `urlExact=false` nunca se scrapea. Un «sin posición» de hoy sin
+  `results` (anterior al arreglo) puede repetirse pese al guard diario.
   Solo orgánico (Geogrid → Módulo 9). Cada chequeo alimenta `SerpCache` (reutilizada por
   TF-IDF, ahora con snippet de cada resultado) y dispara un aviso por email si la
   posición cae ≥10. **Guard "un chequeo por día natural"** (Europe/Madrid): el primer

@@ -3,6 +3,7 @@ import { checkRankKeyword } from "@/lib/rank/check";
 import { notify } from "@/lib/notifications/notify";
 import { alertLeftTop10 } from "@/lib/notifications/alerts";
 import { FREQUENCY_MS } from "@/lib/rank/constants";
+import { pollUrlResolutions } from "@/lib/rank/resolve";
 
 // Job de fondo del Módulo 5: procesa las keywords de seguimiento cuya
 // frecuencia programada (daily/weekly/monthly/quarterly) se ha vencido. Las
@@ -41,6 +42,8 @@ import { FREQUENCY_MS } from "@/lib/rank/constants";
 const MAX_KEYWORDS_PER_PROJECT_TICK = 50;
 
 export async function runRankJob(): Promise<{ processed: number }> {
+  // Completa las URLs reales de los SERP ya medidos (cola estándar de DataForSEO) antes de mirar qué vence.
+  await pollUrlResolutions().catch((e) => console.error("[rank] error resolviendo URLs:", e));
   try {
     const projectId = await findMostOverdueProject();
     if (!projectId) {

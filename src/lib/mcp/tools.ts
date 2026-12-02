@@ -42,6 +42,7 @@ const R = {
   rankKeywords: () => import("@/app/api/proyectos/[id]/rank/keywords/route"),
   rankCheck: () => import("@/app/api/proyectos/[id]/rank/keywords/[kwId]/check/route"),
   rankHistory: () => import("@/app/api/proyectos/[id]/rank/keywords/[kwId]/historico/route"),
+  rankSerp: () => import("@/app/api/proyectos/[id]/rank/keywords/[kwId]/serp/route"),
   rankImport: () => import("@/app/api/proyectos/[id]/rank/importar/route"),
   rankVisibility: () => import("@/app/api/proyectos/[id]/rank/visibilidad/route"),
   geogrid: () => import("@/app/api/proyectos/[id]/geogrid/route"),
@@ -354,6 +355,11 @@ export const TOOLS: McpTool[] = [
     properties: { keywordId: str("ID de la keyword de rank") },
     required: ["keywordId"],
     run: async (a, pid) => callRoute(R.rankHistory, "GET", { params: { id: pid, kwId: need(a, "keywordId") } }),
+  }),
+  tool("get_rank_serp", "Quién sale en Google para una keyword seguida: el SERP orgánico completo del último chequeo (posición, dominio, URL, título, snippet, sitelinks) y el anterior para ver quién entra, sale, sube o baja. Marca qué dominio es el del proyecto. La URL exacta puede tardar unos minutos en completarse tras cada chequeo (urlExact=false = solo se conoce el dominio). Gratis.", {
+    properties: { keywordId: str("ID de la keyword de rank") },
+    required: ["keywordId"],
+    run: async (a, pid) => callRoute(R.rankSerp, "GET", { params: { id: pid, kwId: need(a, "keywordId") } }),
   }),
   tool("get_rank_visibility", "Cuota de visibilidad del proyecto frente a sus competidores a partir de las posiciones ya medidas (gratis).", {
     properties: { group: str("Filtrar por grupo (opcional)") },

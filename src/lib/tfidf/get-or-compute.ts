@@ -3,6 +3,7 @@ import { Prisma } from "@prisma/client";
 import { DataForSeoError } from "@/lib/dataforseo/client";
 import { assertWithinSpendLimit, DataForSeoSpendLimitError } from "@/lib/dataforseo/spend";
 import { rankCheckCostUsd } from "@/lib/dataforseo/pricing";
+import { queueUrlResolution } from "@/lib/rank/resolve";
 import { fetchTopOrganic } from "@/lib/tfidf/serp";
 import { computeTfidf, type TfidfResult as ComputedTfidfResult } from "@/lib/tfidf/tfidf";
 import { normalizeKeyword } from "@/lib/keywords/normalize";
@@ -48,6 +49,12 @@ export async function getOrComputeTfidfResult(params: {
   // Tracking no se encontraría por una comparación de string exacta.
   const serp = await fetchTopOrganic({ keyword: normalized, locationCode, languageCode }); // lanza DataForSeoError si aplica
   if (serp.results.length === 0) {
+    // Google oculta las direcciones exactas de las páginas: se encola su resolución (unos minutos) y el TF-IDF
+    // se calcula solo al terminar.
+    const queued = await queueUrlResolution({ projectId, keyword: normalized, locationCode, languageCode, device: "desktop", depth: 10 });
+    if (queued) {
+      throw new TfidfNoResultsError("Google oculta las direcciones exactas de las páginas de esta búsqueda. Las estamos recuperando: en unos minutos el análisis TF-IDF aparecerá solo.");
+    }
     throw new TfidfNoResultsError("No se pudo analizar ninguna página: la búsqueda no devolvió resultados orgánicos o Google ocultó las direcciones exactas de las páginas (se está resolviendo).");
   }
 

@@ -130,7 +130,7 @@ export default function SerpResultsCard({ projectId, keywordId, refreshKey }: { 
       )}
       {anyApprox && (
         <p className="text-ink-faint">
-          Google oculta la dirección exacta de algunos resultados: de ésos solo se conoce el dominio y la miga de pan, no la página concreta.
+          Google oculta la dirección exacta de algunos resultados. Se completa sola unos minutos después de cada comprobación; mientras tanto solo se ve el dominio.
         </p>
       )}
     </div>

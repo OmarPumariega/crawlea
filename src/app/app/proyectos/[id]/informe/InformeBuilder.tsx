@@ -75,7 +75,7 @@ export type ReportData = {
   authority: { impressions: number; clicks: number; queries: number; position: number; month: string } | null;
   rank: {
     keywords: { keyword: string; device: string; lastPosition: number | null; bestPosition: number | null; lastCheckedAt: Date | null; trend: "up" | "down" | "same" | null }[];
-    topRank: { keyword: string; device: string; lastPosition: number | null; bestPosition: number | null; lastCheckedAt: Date | null; trend: "up" | "down" | "same" | null }[];
+    topRank: { depth?: number; top3?: string[]; keyword: string; device: string; lastPosition: number | null; bestPosition: number | null; lastCheckedAt: Date | null; trend: "up" | "down" | "same" | null }[];
     rankedCount: number;
   };
   keywords: {
@@ -412,14 +412,14 @@ export default function InformeBuilder({ projectId, data, initialConfig, initial
             <table className="w-full text-sm">
               <thead><tr className="text-left text-ink-faint border-b border-line">
                 <th className="py-2 pr-4 font-medium">Keyword</th><th className="py-2 pr-4 font-medium">Dispositivo</th>
-                <th className="py-2 pr-4 font-medium text-right">Última</th><th className="py-2 pr-2 font-medium"></th><th className="py-2 pr-4 font-medium text-right">Mejor</th><th className="py-2 pr-4 font-medium">Chequeo</th>
+                <th className="py-2 pr-4 font-medium text-right">Última</th><th className="py-2 pr-2 font-medium"></th><th className="py-2 pr-4 font-medium text-right">Mejor</th><th className="py-2 pr-4 font-medium">Chequeo</th><th className="py-2 pr-4 font-medium">Quién sale (top 3)</th>
               </tr></thead>
               <tbody>
                 {data.rank.topRank.map((k, i) => (
                   <tr key={i} className="border-b border-line last:border-0">
                     <td className="py-2 pr-4 text-ink">{k.keyword}</td>
                     <td className="py-2 pr-4 text-ink-soft">{k.device === "mobile" ? "Móvil" : "Escritorio"}</td>
-                    <td className="py-2 pr-4 text-right tabular-nums text-ink">{k.lastPosition ?? "—"}</td>
+                    <td className="py-2 pr-4 text-right tabular-nums text-ink">{k.lastPosition ?? (k.lastCheckedAt ? `fuera top-${k.depth ?? 30}` : "—")}</td>
                     <td className={cn(
                       "py-2 pr-2 text-center",
                       k.trend === "up" && "text-accent-ink",
@@ -430,6 +430,7 @@ export default function InformeBuilder({ projectId, data, initialConfig, initial
                     </td>
                     <td className="py-2 pr-4 text-right tabular-nums font-medium text-ink">{k.bestPosition ?? "—"}</td>
                     <td className="py-2 pr-4 text-ink-faint">{fmtDate(k.lastCheckedAt)}</td>
+                    <td className="py-2 pr-4 text-xs text-ink-soft">{k.top3 && k.top3.length > 0 ? k.top3.join(" · ") : "—"}</td>
                   </tr>
                 ))}
               </tbody>

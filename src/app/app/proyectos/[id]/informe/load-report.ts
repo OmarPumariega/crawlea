@@ -112,6 +112,7 @@ export async function loadInforme(
     prisma.rankKeyword.findMany({
       where: { projectId: id },
       select: {
+        id: true, depth: true,
         keyword: true, device: true, lastPosition: true, bestPosition: true, lastCheckedAt: true,
         // Últimas 2 posiciones → indicador de tendencia (↑/↓/→) sin necesitar
         // el sparkline completo del módulo en vivo.
@@ -191,6 +192,18 @@ export async function loadInforme(
     if (b.bestPosition == null) return -1;
     return a.bestPosition - b.bestPosition;
   });
+
+  // Quién ocupa los 3 primeros puestos en las 10 mejores keywords (SERP real del último chequeo guardado).
+  const top3ByKeyword = new Map<string, string[]>();
+  for (const k of topRank.slice(0, 10)) {
+    const check = await prisma.rankPosition.findFirst({
+      where: { rankKeywordId: k.id, NOT: { results: { equals: Prisma.DbNull } } },
+      orderBy: { checkedAt: "desc" },
+      select: { results: true },
+    });
+    const res = (check?.results as unknown as Array<{ position: number; domain: string }> | null) ?? [];
+    if (res.length > 0) top3ByKeyword.set(k.id, res.slice(0, 3).map((r) => `${r.position}. ${r.domain}`));
+  }
 
   const rankedCount = rankKeywords.filter((k) => k.lastPosition != null).length;
 
@@ -580,6 +593,7 @@ export async function loadInforme(
         bestPosition: k.bestPosition, lastCheckedAt: k.lastCheckedAt, trend: trendFor(k.positions),
       })),
       topRank: topRank.map((k) => ({
+        depth: k.depth, top3: top3ByKeyword.get(k.id) ?? [],
         keyword: k.keyword, device: k.device, lastPosition: k.lastPosition,
         bestPosition: k.bestPosition, lastCheckedAt: k.lastCheckedAt, trend: trendFor(k.positions),
       })),

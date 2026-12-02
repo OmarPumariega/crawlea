@@ -1,4 +1,5 @@
 import type { DeepResult } from "@/lib/audit/deep/types";
+import { Prisma } from "@prisma/client";
 import { prisma } from "@/lib/db/prisma";
 import { usdToCredits } from "@/lib/credits";
 
@@ -24,10 +25,12 @@ export async function buildProjectContext(projectId: string): Promise<string> {
     prisma.rankKeyword.findMany({
       where: { projectId },
       select: {
+        id: true,
         keyword: true,
         device: true,
         lastPosition: true,
         bestPosition: true,
+        depth: true,
       },
     }),
     prisma.keywordStudy.count({ where: { projectId } }),
@@ -146,9 +149,21 @@ export async function buildProjectContext(projectId: string): Promise<string> {
     for (const k of top) {
       const dev = k.device === "mobile" ? " (móvil)" : "";
       lines.push(
-        `  - ${k.keyword}${dev}: última ${k.lastPosition ?? "—"}, mejor ${k.bestPosition ?? "—"}`
+        `  - ${k.keyword}${dev}: ${k.lastPosition !== null ? `última #${k.lastPosition}` : `fuera del top-${k.depth} en la última comprobación`}, mejor ${k.bestPosition ?? "—"}`
       );
     }
+    // Quién ocupa los primeros puestos en cada una (SERP real del último chequeo guardado).
+    const serpLines: string[] = [];
+    for (const k of top.slice(0, 8)) {
+      const check = await prisma.rankPosition.findFirst({
+        where: { rankKeywordId: k.id, NOT: { results: { equals: Prisma.DbNull } } },
+        orderBy: { checkedAt: "desc" },
+        select: { results: true },
+      });
+      const res = (check?.results as unknown as Array<{ position: number; domain: string }> | null) ?? [];
+      if (res.length > 0) serpLines.push(`  - ${k.keyword}: ${res.slice(0, 5).map((r) => `${r.position}. ${r.domain}`).join(" · ")}`);
+    }
+    if (serpLines.length > 0) lines.push("Quién sale en Google (top 5 del último chequeo):", ...serpLines);
   }
 
   lines.push(`Estudios de keywords: ${studyCount}.`);

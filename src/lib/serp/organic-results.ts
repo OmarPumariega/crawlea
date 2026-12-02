@@ -56,3 +56,27 @@ export function extractOrganicResults(items: Obj[], limit = 100): OrganicResult[
   }
   return out.sort((a, b) => a.position - b.position);
 }
+
+// Busca, entre los resultados ya resueltos (URL real), el que corresponde a uno aproximado: mismo dominio y mismo
+// título; si el título no coincide, el único resultado de ese dominio. null si es ambiguo (nunca se adivina).
+export function findResolved(domain: string, title: string | null, resolved: OrganicResult[]): OrganicResult | null {
+  const norm = (t: string | null) => (t ?? "").toLowerCase().replace(/\s+/g, " ").trim();
+  const sameDomain = resolved.filter((r) => r.urlExact && r.domain === domain);
+  if (sameDomain.length === 0) return null;
+  const byTitle = sameDomain.filter((r) => norm(r.title) === norm(title) && norm(title) !== "");
+  if (byTitle.length >= 1) return byTitle[0];
+  return sameDomain.length === 1 ? sameDomain[0] : null;
+}
+
+// Completa las URLs de una lista guardada con los resultados resueltos. Devuelve la lista nueva y cuántas completó.
+export function applyResolvedUrls(existing: OrganicResult[], resolved: OrganicResult[]): { results: OrganicResult[]; fixed: number } {
+  let fixed = 0;
+  const results = existing.map((r) => {
+    if (r.urlExact) return r;
+    const hit = findResolved(r.domain, r.title, resolved);
+    if (!hit || !hit.url) return r;
+    fixed++;
+    return { ...r, url: hit.url, urlExact: true };
+  });
+  return { results, fixed };
+}

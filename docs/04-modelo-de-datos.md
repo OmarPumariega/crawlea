@@ -340,3 +340,8 @@ FK opcional a `Competitor` (borrado en cascada). Null = análisis normal del pro
 ## `AuditRun.progressPhase/progressDone/progressTotal` (progreso en vivo)
 
 Solo tienen valor mientras la auditoría está `running` (fase `pages` | `links` | `deep` | `saving`, hechas y total estimado); se ponen a null al completar o fallar. Durante la fase `pages`, `pagesCrawled` también se va actualizando.
+
+## Rank Tracking: SERP completo y resolución de URLs (2026-12)
+
+- `RankPosition.results` (Json): SERP orgánico completo del chequeo (`OrganicResult[]`: position, domain, url, urlExact, title, description, breadcrumb, sitelinks, rating, isVideo, isFeatured).
+- `SerpResolveTask`: cola técnica (sin relaciones) de tareas de la cola estándar de DataForSEO que completan las URLs reales (`status` pending/done/failed, `taskId`, `costUsd`). Se consulta desde `runRankJob`.

@@ -26,6 +26,11 @@ export function rankCheckCostUsd(depth: number): number {
   return Math.round(depth * RANK_COST_PER_DEPTH_UNIT * 1000) / 1000;
 }
 
+// Resolución de URLs reales de un SERP (cola estándar de DataForSEO): ~0,0006 $ por cada 10 resultados.
+export function resolveUrlsCostUsd(depth: number): number {
+  return Math.round(depth * 0.00006 * 10000) / 10000;
+}
+
 // Coste mensual estimado de seguir N keywords con un depth y frecuencia dados.
 // Las de frecuencia "manual" no contribuyen (no se chequean solas).
 export function rankMonthlyCostUsd(count: number, depth: number, frequency: string): number {

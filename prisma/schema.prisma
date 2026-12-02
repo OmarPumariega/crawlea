@@ -1120,3 +1120,27 @@ model MeasurementSchedule {
   @@unique([projectId, module])
   @@index([enabled, nextRunAt])
 }
+
+// Rank Tracking: tarea en la cola estándar de DataForSEO para recuperar las URLs reales de un SERP. Google
+// oculta la dirección de cada resultado tras google.com/goto; el chequeo rápido (live) solo da el dominio, y esta
+// tarea (que DataForSEO resuelve por su cuenta, ~0,0006 $ por 10 resultados) completa las URLs unos minutos después.
+// Sin relaciones a propósito: es una cola técnica, no se borra en cascada con la keyword.
+model SerpResolveTask {
+  id            String    @id @default(cuid())
+  projectId     String
+  rankKeywordId String? // null = tarea del TF-IDF sin keyword de seguimiento
+  keyword       String
+  locationCode  Int
+  languageCode  String
+  device        String
+  depth         Int
+  taskId        String // id de la tarea en DataForSEO
+  status        String    @default("pending") // pending | done | failed
+  message       String?
+  costUsd       Float?
+  createdAt     DateTime  @default(now())
+  completedAt   DateTime?
+
+  @@index([status, createdAt])
+  @@index([rankKeywordId])
+}
