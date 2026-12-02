@@ -1,3 +1,4 @@
+import { normalizeOrganicItems } from "@/lib/serp/real-domain";
 import { postTask, DataForSeoError } from "@/lib/dataforseo/client";
 import {
   getCachedSerpEntry,
@@ -79,7 +80,7 @@ export async function fetchTopOrganic(params: {
 
   const resultArr = Array.isArray(task.result) ? (task.result as Array<Record<string, unknown>>) : [];
   const resultObj = resultArr[0] ?? {};
-  const items = Array.isArray(resultObj.items) ? (resultObj.items as Array<Record<string, unknown>>) : [];
+  const items = normalizeOrganicItems(Array.isArray(resultObj.items) ? (resultObj.items as Array<Record<string, unknown>>) : []);
 
   const results: SerpTopResult[] = [];
   const forCache: CachedSerpItem[] = [];

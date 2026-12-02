@@ -2,6 +2,7 @@ import { postTask } from "@/lib/dataforseo/client";
 import { getCachedSerpEntry, saveSerpCache, parseSerpExtras, type CachedSerpItem } from "@/lib/dataforseo/serp-cache";
 import { parseOwnResult, type SerpPanorama } from "@/lib/serp/panorama";
 import { madridDayBounds } from "@/lib/rank/day-guard";
+import { normalizeOrganicItems } from "@/lib/serp/real-domain";
 import { parseAiOverview, type AiOverviewResult, type Item as AioItem } from "@/lib/ai-visibility/overview";
 
 // Cliente de SERP de DataForSEO (Módulo 5 — Rank Tracking). Llama al
@@ -153,7 +154,8 @@ export async function checkSerpRank(params: {
       device,
       freshAfter: todayStart,
     });
-    if (cachedEntry && cachedEntry.results.length > 0) {
+    // Una entrada guardada con la redirección de Google (domain "google.com") no sirve para localizar nada: se vuelve a pedir.
+    if (cachedEntry && cachedEntry.results.length > 0 && !cachedEntry.results.every((c) => /(^|\.)google\./.test(c.domain))) {
       const cachedItems: MatchableItem[] = cachedEntry.results.map((c) => ({
         domain: c.domain,
         position: c.position ?? null,
@@ -181,7 +183,8 @@ export async function checkSerpRank(params: {
   // Cadena a los orgánicos: tasks[0].result[0].items.
   const resultArr = Array.isArray(task.result) ? (task.result as Array<Record<string, unknown>>) : [];
   const resultObj = resultArr[0] ?? {};
-  const allItems = Array.isArray(resultObj.items) ? (resultObj.items as Array<Record<string, unknown>>) : [];
+  // Google devuelve los orgánicos como redirecciones (domain "google.com"): se recupera el dominio real.
+  const allItems = normalizeOrganicItems(Array.isArray(resultObj.items) ? (resultObj.items as Array<Record<string, unknown>>) : []);
   const organicItems: MatchableItem[] = [];
   for (const raw of allItems) {
     const item = raw as OrganicItem;
