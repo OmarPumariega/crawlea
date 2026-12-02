@@ -63,7 +63,8 @@ export async function fetchTopOrganic(params: {
   const cached = await getCachedSerpEntry({ keyword, locationCode, languageCode, device });
   if (cached && cached.results.length > 0) {
     return {
-      results: cached.results.map((c) => ({ url: c.url, title: c.title, position: c.position, description: c.description })),
+      // Resultados cuya URL real Google oculta (urlExact === false) no se pueden analizar: solo se conoce el dominio.
+      results: cached.results.filter((c) => c.urlExact !== false).map((c) => ({ url: c.url, title: c.title, position: c.position, description: c.description })),
       costUsd: null, // gratis — reutilizado del rank tracking
       peopleAlsoAsk: cached.peopleAlsoAsk,
       relatedSearches: cached.relatedSearches,
@@ -92,8 +93,10 @@ export async function fetchTopOrganic(params: {
     if (!url) continue;
     const position = typeof item.rank_absolute === "number" ? item.rank_absolute : undefined;
     const description = typeof item.description === "string" ? item.description : undefined;
-    results.push({ url, title, position, description });
+    const urlExact = (raw as { url_is_approximate?: boolean }).url_is_approximate !== true;
+    if (urlExact) results.push({ url, title, position, description });
     forCache.push({
+      urlExact,
       url,
       title,
       domain: typeof item.domain === "string" ? item.domain : "",

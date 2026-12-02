@@ -32,6 +32,7 @@ import { RadialGauge } from "@/components/ui/charts";
 import Modal from "@/components/app/Modal";
 import PageHeader from "@/components/app/PageHeader";
 import SerpPanoramaCard from "@/components/app/SerpPanoramaCard";
+import SerpResultsCard from "@/components/app/SerpResultsCard";
 import type { SerpPanorama } from "@/lib/serp/panorama";
 import { serpFeatureLabel } from "@/lib/serp/features";
 import Pill from "@/components/app/Pill";
@@ -1211,6 +1212,8 @@ export default function RankView({ projectId }: { projectId: string }) {
                                     <UrlLink url={history[history.length - 1]!.url!} className="text-xs" />
                                   </div>
                                 )}
+                                {/* Quién sale en Google (SERP orgánico completo del último chequeo) */}
+                                <SerpResultsCard projectId={projectId} keywordId={kw.id} refreshKey={history[history.length - 1]?.checkedAt ?? null} />
                                 {/* Panorama del SERP del último chequeo (y novedades frente al anterior) */}
                                 <SerpPanoramaCard
                                   serp={history[history.length - 1]?.serp}

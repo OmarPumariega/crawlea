@@ -3,6 +3,7 @@ import { getCachedSerpEntry, saveSerpCache, parseSerpExtras, type CachedSerpItem
 import { parseOwnResult, type SerpPanorama } from "@/lib/serp/panorama";
 import { madridDayBounds } from "@/lib/rank/day-guard";
 import { normalizeOrganicItems } from "@/lib/serp/real-domain";
+import { extractOrganicResults, type OrganicResult } from "@/lib/serp/organic-results";
 import { parseAiOverview, type AiOverviewResult, type Item as AioItem } from "@/lib/ai-visibility/overview";
 
 // Cliente de SERP de DataForSEO (Módulo 5 — Rank Tracking). Llama al
@@ -41,6 +42,9 @@ export type SerpResult = {
   // Panorama del SERP (bloques, pack local, snippet destacado, cómo se ve tu
   // resultado). Del SERP fresco, o de SerpCache si se sirvió de caché.
   panorama?: SerpPanorama | null;
+  // SERP orgánico completo de esta consulta (hasta el depth): quién sale y en qué posición. Solo si la
+  // consulta fue fresca; un SERP servido desde caché guarda únicamente el top-10 (ver cachedResults).
+  results?: OrganicResult[];
 };
 
 // Normaliza el dominio de un proyecto a su forma registrable: quita esquema,
@@ -184,7 +188,10 @@ export async function checkSerpRank(params: {
   const resultArr = Array.isArray(task.result) ? (task.result as Array<Record<string, unknown>>) : [];
   const resultObj = resultArr[0] ?? {};
   // Google devuelve los orgánicos como redirecciones (domain "google.com"): se recupera el dominio real.
-  const allItems = normalizeOrganicItems(Array.isArray(resultObj.items) ? (resultObj.items as Array<Record<string, unknown>>) : []);
+  const rawItems = Array.isArray(resultObj.items) ? (resultObj.items as Array<Record<string, unknown>>) : [];
+  const allItems = normalizeOrganicItems(rawItems);
+  const organicResults = extractOrganicResults(rawItems, depth);
+  const exactByPosition = new Map(organicResults.map((r) => [r.position, r.urlExact]));
   const organicItems: MatchableItem[] = [];
   for (const raw of allItems) {
     const item = raw as OrganicItem;
@@ -220,6 +227,7 @@ export async function checkSerpRank(params: {
     domain: item.domain,
     position: item.position ?? undefined,
     description: item.description ?? undefined,
+    urlExact: item.position !== null ? exactByPosition.get(item.position) : undefined,
   }));
   if (topForCache.length > 0) {
     await saveSerpCache({
@@ -239,6 +247,7 @@ export async function checkSerpRank(params: {
   return {
     ...result,
     costUsd: typeof task.cost === "number" ? task.cost : null,
+    results: organicResults,
     ...(params.withAiOverview ? { aiOverview: parseAiOverview(allItems as AioItem[], projectDomain) } : {}),
     panorama: serpExtras.panorama ? { ...serpExtras.panorama, own: parseOwnResult(allItems, (d) => domainMatches(d, projectDomain)) } : null,
   };

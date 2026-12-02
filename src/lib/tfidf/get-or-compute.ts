@@ -48,7 +48,7 @@ export async function getOrComputeTfidfResult(params: {
   // Tracking no se encontraría por una comparación de string exacta.
   const serp = await fetchTopOrganic({ keyword: normalized, locationCode, languageCode }); // lanza DataForSeoError si aplica
   if (serp.results.length === 0) {
-    throw new TfidfNoResultsError("La búsqueda no devolvió resultados orgánicos para esta keyword.");
+    throw new TfidfNoResultsError("No se pudo analizar ninguna página: la búsqueda no devolvió resultados orgánicos o Google ocultó las direcciones exactas de las páginas (se está resolviendo).");
   }
 
   const result: StoredTfidfResult = {

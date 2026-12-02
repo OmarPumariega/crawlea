@@ -649,6 +649,7 @@ model RankPosition {
   title         String? // title del resultado en el SERP
   description   String? // snippet (description) con el que Google lo mostraba
   serp          Json? // panorama del SERP ese día: { features, resultsCount, localPack, featuredSnippet, own… }
+  results       Json? // SERP orgánico completo de ese chequeo (hasta el depth): [{position, domain, url, urlExact, title, description, breadcrumb…}]
 
   @@index([rankKeywordId, checkedAt])
 }

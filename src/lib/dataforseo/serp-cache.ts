@@ -24,6 +24,9 @@ export type CachedSerpItem = {
   // el competidor, base para títulos/metas. Antes se descartaba pese a venir
   // gratis en la misma respuesta que ya pagábamos.
   description?: string;
+  // true = `url` es la página real; false = Google solo dejó pasar el dominio y la URL es aproximada
+  // (el TF-IDF no debería analizarla como si fuera la página que posiciona). undefined = dato antiguo.
+  urlExact?: boolean;
 };
 
 // Funcionalidades del SERP más allá de los orgánicos — misma respuesta ya

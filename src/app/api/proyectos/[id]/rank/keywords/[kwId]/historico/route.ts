@@ -27,6 +27,8 @@ export async function GET(
     where: { rankKeywordId: kwId },
     orderBy: { checkedAt: "desc" },
     take: LIMIT,
+    // El SERP completo de cada chequeo pesa decenas de KB: se sirve aparte (/serp).
+    omit: { results: true },
   });
 
   // Devuelto en orden cronológico ascendente (más antiguo → más reciente),

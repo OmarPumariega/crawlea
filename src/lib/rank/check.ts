@@ -54,7 +54,10 @@ export async function checkRankKeyword(rankKeywordId: string): Promise<{
     where: { rankKeywordId: rk.id, checkedAt: { gte: start, lt: end } },
     orderBy: { checkedAt: "desc" },
   });
-  if (todays) {
+  // Un «sin posición» de hoy guardado SIN el SERP completo es de antes de corregir la lectura de los dominios
+  // (Google devolvía los resultados como google.com/goto): no es una medición fiable y se permite repetirla.
+  const todaysIsReliable = todays && !(todays.position === null && todays.results === null);
+  if (todays && todaysIsReliable) {
     return {
       position: todays.position,
       projectId: rk.projectId,
@@ -92,7 +95,7 @@ export async function checkRankKeyword(rankKeywordId: string): Promise<{
     select: { domain: true },
   });
 
-  const { rank, costUsd, competitors: competitorRanks, aiOverview, panorama } = await checkSerpRank({
+  const { rank, costUsd, competitors: competitorRanks, aiOverview, panorama, results } = await checkSerpRank({
     keyword: rk.keyword,
     locationCode: rk.locationCode,
     languageCode: rk.languageCode,
@@ -127,6 +130,8 @@ export async function checkRankKeyword(rankKeywordId: string): Promise<{
         // Panorama del SERP de ese día (bloques, pack local, snippet…): permite ver
         // cuándo aparece un AI Overview o un mapa en una búsqueda que sigues.
         serp: panorama ? (JSON.parse(JSON.stringify(panorama)) as object) : undefined,
+        // SERP orgánico completo: quién sale y en qué posición (hasta el depth de la keyword).
+        results: results && results.length > 0 ? (JSON.parse(JSON.stringify(results)) as object) : undefined,
       },
     }),
     prisma.rankKeyword.update({
